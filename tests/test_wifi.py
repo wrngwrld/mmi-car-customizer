@@ -151,9 +151,12 @@ c = socket.create_connection(('127.0.0.1', s.port))
 c.sendall(b'\xff\xfe nonsense\r\n\r\n')
 c.close()
 check('still there after nonsense', s.ask('GET', '/')[0] == 303)
-check('install', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1&own=1')[:2] == (200, b'ok'))
+check('install', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1&own=1&from=OPS_AU492:' + 'ab' * 32 + ',CARMENU_AU492:' + 'zz' * 32 + ',ARA_AU492:12,CAR_AU492:' + 'ab' * 32)[:2] == (200, b'ok'))
 check('server ends', s.p.wait(5) == 0)
 order = open(LOOK + '/order.txt').read().split('\n')
+at = [i for i, line in enumerate(order) if line.startswith('FROM ')]
+check('the original that a look was drawn into', [order[i] for i in at] == ['FROM OPS_AU492 ' + 'ab' * 32] and order[at[0] - 1].startswith('MSHA OPS_AU492 '), order)
+order = [line for line in order if not line.startswith('FROM ')]
 check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['MENUSHA menu ' + hashlib.sha256(pic).hexdigest(), 'OWNSHA own ' + hashlib.sha256(own).hexdigest(), 'DO install end', ''], order)
 
 # an update: numbered files, then the list of their places
@@ -347,11 +350,14 @@ u = tempfile.mkdtemp()
 for d in ('mod/a4carmenu/web', 'bk', 'look', 'unit', 'boot'):
     os.makedirs(u + '/' + d)
 data = {'CARMENU_AU426': os.urandom(70000), 'OPS_AU492': os.urandom(3000), 'MAINWIZARD_AU426': os.urandom(4000)}
+other = os.urandom(3000)          # Audi's other version of a file
 anim = os.urandom(900)
 open(u + '/mod/custom.sh', 'w').write(''.join('        %s) OSHA=%s\n            MSHA= ;;\n' % (n, hashlib.sha256(b).hexdigest() if n != 'MAINWIZARD_AU426' else '0' * 64) for n, b in data.items())
+                                      + '        OPS_AU371) OSHA=%s\n            MSHA= ;;\n        OPS_AU371) ALSO=%s ;;\n' % ('1' * 64, hashlib.sha256(other).hexdigest())
                                       + 'BOOTS="Q5_quattro_NavigationPlus:%s"\n' % hashlib.sha256(anim).hexdigest())
 for n, b in data.items():
     open('%s/unit/%s.kzb' % (u, n), 'wb').write(b)
+open(u + '/unit/OPS_AU371.kzb', 'wb').write(other)
 open(u + '/boot/Q5_quattro_NavigationPlus.canim', 'wb').write(anim)
 code = open(ROOT + '/wifi_card/server.py').read()
 code = code[:code.index('# One of the MMI')]
@@ -362,6 +368,7 @@ sys.argv = was
 check('other car: read from the MMI, saved', srv['original']('CARMENU_AU426.kzb') == u + '/bk/CARMENU_AU426.kzb' and open(u + '/bk/CARMENU_AU426.kzb', 'rb').read() == data['CARMENU_AU426'])
 check('other car: not the original, not saved', srv['original']('MAINWIZARD_AU426.kzb') == u + '/unit/MAINWIZARD_AU426.kzb' and sorted(os.listdir(u + '/bk')) == ['CARMENU_AU426.kzb'])
 check('other car: boot animation saved', srv['original']('Q5_quattro_NavigationPlus.canim') == u + '/bk/Q5_quattro_NavigationPlus.canim')
+check("other car: Audi's other version of a file saved", srv['original']('OPS_AU371.kzb') == u + '/bk/OPS_AU371.kzb')
 check('other car: not on the MMI', srv['size_of'](srv['original']('ARA_AU426.kzb')) <= 0)
 check('files of the allroad and the Q2', 'OPS_AU492' in srv['files_of']('AU496') and len(srv['files_of']('AU496')) == 5 and srv['files_of']('AU276') == ['MEKKA_COMPASS_AU276', 'OPS_AU276', 'CARMENU_AU276', 'MAINWIZARD_AU276'])
 shutil.rmtree(u)

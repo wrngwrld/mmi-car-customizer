@@ -3,7 +3,7 @@
 
 import { MODELS } from './models.js';
 import { choose, newer } from './versions.js';
-import { sha256 } from './pack.js';
+import { originalsFrom, sha256 } from './pack.js';
 import { strFromU8, unzipSync } from '../vendor/fflate.js';
 
 /** opened from the MMI? */
@@ -64,8 +64,8 @@ export async function original(name, progress = () => {}) {
 }
 
 /** sends the look and starts the installer. files: [[name, bytes, sha256]]; left: names of the files that belong to another mod
- *  and stay; progress(sent, all) in bytes */
-export async function install(car, files, left, progress) {
+ *  and stay; from: "NAME:SHA256 ...", as for customScript in pack.js; progress(sent, all) in bytes */
+export async function install(car, files, left, from, progress) {
   const news = APP ? await cardNews().catch(() => null) : null, card = news?.latest && news.along ? await ownFiles().catch(() => []) : [];
   const size = card.reduce((n, [, b]) => n + b.length, 0), all = files.reduce((n, [, b]) => n + b.length, size);
   let sent = 0;
@@ -81,7 +81,7 @@ export async function install(car, files, left, progress) {
     sent += bytes.length;
   }
   const has = (name) => (files.some(([n]) => n === name) ? 1 : 0);
-  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}&own=${has('own_menus.pack')}${left.length ? '&left=' + left.join(',') : ''}`);
+  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}&own=${has('own_menus.pack')}${left.length ? '&left=' + left.join(',') : ''}${from ? '&from=' + from.split(' ').join(',') : ''}`);
 }
 export const restore = (car) => order('/restore', `car=${car}`);
 
@@ -149,7 +149,7 @@ export function readCard(zip) {
 
 /**
  * A look that was built on a computer ("Build package" in the customizer, the SD card zip), to send to the MMI from the Tools page
- * without drawing anything on the phone. -> {car, files: [[name, bytes, sha256]], left: names it leaves out, another mod's} for install()
+ * without drawing anything on the phone. -> {car, files: [[name, bytes, sha256]], left: names it leaves out, another mod's, from} for install()
  */
 export async function readLook(zip) {
   let all;
@@ -160,7 +160,8 @@ export async function readLook(zip) {
   if (cars.length !== 1 || strange) throw new Error('This zip has no finished look in it. Take the one from "Build package" on the customizer\'s page.');
   if (!mine.some(([n]) => n === `MAINWIZARD_${cars[0]}.mod.kzb`)) throw new Error('This zip is missing the car menu or the main menu.');
   const left = MODELS[cars[0]].files.filter((n) => !mine.some(([m]) => m === n + '.mod.kzb'));
-  return { car: cars[0], left, files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
+  const was = Object.fromEntries(Object.entries(all).filter(([n]) => n.endsWith('.orig.kzb')).map(([n, b]) => [n.slice(n.lastIndexOf('/') + 1, -'.orig.kzb'.length), b]));          // the originals it was made from are in it
+  return { car: cars[0], left, from: await originalsFrom(MODELS[cars[0]], was), files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
 }
 
 // ---- the app brings the card's next version along

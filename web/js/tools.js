@@ -163,14 +163,14 @@ async function chooseLook() {
   if (!file) return;
   try {
     if (file.size > 6e7) throw new Error('This file is too large to be a look.');
-    const { car, files, left } = await readLook(new Uint8Array(await file.arrayBuffer()));
+    const { car, files, left, from } = await readLook(new Uint8Array(await file.arrayBuffer()));
     say(`A look for the ${CARS[car] || car}: ${files.map(([n]) => n.replace(/\.mod\.kzb$/, '').replace(/_AU\d+$/, '')).join(', ')}.`);
     Object.assign($('lookPut'), { hidden: false, disabled: false, textContent: 'Install this look on the MMI' });
     $('lookPut').onclick = async () => {
       $('lookPut').disabled = $('lookPick').disabled = true;
       clearTimeout(timer);
       try {
-        await install(car, files, left, (n, all) => say(`Sending to the MMI: ${Math.round((100 * n) / all)} %`));
+        await install(car, files, left, from, (n, all) => say(`Sending to the MMI: ${Math.round((100 * n) / all)} %`));
         $('lookPut').hidden = true;
         say('Your look is on its way. The MMI installs it and restarts by itself.');
       } catch (e) { say(`Not installed: ${e.message}`); $('lookPut').disabled = $('lookPick').disabled = false; }

@@ -9,7 +9,7 @@ import { drawGauges, gaugePictures, GAUGE_PAGES, WITH_CAR } from './gaugepage.js
 import { DESIGNS, PAGES, LETTERS, lettering, placedFor, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
-import { customScript, makeZip } from './pack.js';
+import { customScript, makeZip, originalsFrom } from './pack.js';
 import { carPages, driveModes } from './pages.js';
 import { Progress } from './progress.js';
 import { greyOf } from './raster.js';
@@ -29,7 +29,7 @@ const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation comp
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
 const KNOWN = new Map();
-for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha], [MENU.name, MENU.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
+for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.also || {}), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha], [MENU.name, MENU.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
 
 let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, picCache = [];
 
@@ -149,7 +149,7 @@ async function addFiles(items) {
     const known = KNOWN.get(await checksum(bytes));
     if (!known && IN_CAR && canStay(name)) { left.add(name); continue; }
     if (!known) { bad[name] = 'not an original file of this firmware'; continue; }
-    for (const n of known) originals[n] = bytes;
+    for (const n of known) { if (originals[n] && Object.values(MODELS).some((m) => m.also?.[n])) made.of = ''; originals[n] = bytes; }         // Audi's other version of a file: nothing finished with the one before is taken
     worker.postMessage({ add: Object.fromEntries(known.map((n) => [n, bytes])) });
     for (const n of known) saveFile(n, bytes).catch(() => {});
   }
@@ -842,6 +842,7 @@ async function build() {
   try {
     say('Building …');
     await sportParts(m, o);
+    const from = await originalsFrom(m, originals);
     if (made.of !== lookKey()) { made.of = lookKey(); made.parts = new Map(); }
     const pace = new Pace(all, made.parts, count), kept = made.parts;
     bar.step('build'); bar.follow(() => pace.at());
@@ -853,6 +854,7 @@ async function build() {
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);
     const names = m.files.filter((n) => built[n]);
+    if (from !== await originalsFrom(m, originals)) throw new Error('another original file was added meanwhile. Build it again.');
     for (const n of names) {
       if (built[n].length !== originals[n].length) throw new Error(n + ': size changed');
       say(`${shas[n]}  ${n}.mod.kzb`);
@@ -864,14 +866,14 @@ async function build() {
       const files = [...names.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : []), ...(own ? [['own_menus.pack', own, ownSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
-      await install(m.id, files, m.files.filter((n) => !built[n]), (n, all) => bar.at(n / all));
+      await install(m.id, files, m.files.filter((n) => !built[n]), from, (n, all) => bar.at(n / all));
       sentToMmi('Your look is on its way');
       say('Sent.');
       return;
     }
     const get = async (p) => { if (APP) return (await ownCard()).scripts[p]; const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha, ownSha),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha, ownSha, from),
       sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, own, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));

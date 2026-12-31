@@ -197,13 +197,17 @@ def fields(text):
     return out
 
 
-def checksum_of(name):
-    """the checksum that Audi's file has, from the installer's list: "NAME) OSHA=..." or, for a boot animation, "NAME:..." """
+def checksums_of(name):
+    """the checksums that Audi's file can have, from the installer's list: "NAME) OSHA=...", of another firmware "NAME) ALSO=...", or,
+    for a boot animation, "NAME:..." """
     text = '' if not UNIT else installer()
     n = name[:name.rfind('.')]
-    key = n + (':' if name[-6:] == '.canim' else ') OSHA=')
-    i = text.find(key)
-    return text[i + len(key):i + len(key) + 64] if i >= 0 else ''
+    out = []
+    for key in ((n + ':',) if name[-6:] == '.canim' else (n + ') OSHA=', n + ') ALSO=')):
+        i = text.find(key)
+        if i >= 0:
+            out.append(text[i + len(key):i + len(key) + 64])
+    return out
 
 
 def installer():
@@ -241,7 +245,7 @@ def original(name):
                 b.close()
         finally:
             a.close()
-        if binascii.hexlify(h.digest()).decode() == checksum_of(name):
+        if binascii.hexlify(h.digest()).decode() in checksums_of(name):
             os.rename(kept + '.new', kept)
             say('original saved: ' + name)
             return kept
@@ -312,6 +316,9 @@ def order(c, what, q):
                 reply(c, '409 Conflict', n + ' has not arrived')
                 return False
             lines.append('MSHA %s %s' % (n, got[n + '.mod.kzb']))
+            for f in q.get('from', '').split(','):        # drawn into Audi's file of another firmware: the installer looks whether it is this MMI's
+                if f[:len(n) + 1] == n + ':' and len(f) == len(n) + 65 and all([x in '0123456789abcdef' for x in f[len(n) + 1:]]):
+                    lines.append('FROM %s %s' % (n, f[len(n) + 1:]))
         if q.get('boot') == '1':
             if 'boot.canim' not in got:
                 reply(c, '409 Conflict', 'the boot animation has not arrived')

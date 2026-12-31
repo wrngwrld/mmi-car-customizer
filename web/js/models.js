@@ -629,7 +629,9 @@ export const MODELS = {
       OPS_AU371: '06381929fb432dafaa84aa52172a80df64210c1dad58f708180c7eed59b7dad4',
       CARMENU_AU371: '9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27',
       MAINWIZARD_AU371: 'd21eb45129d75b9c1844aa34b71056f652adaf8629b60bcea195f75d828f691d',
-    }, ...A3_BOOT,
+    },
+    also: { OPS_AU371: 'e908e4aba78740aa49849ec356f14163a25acc4900c753aa7d71974c8e5077b5' },          // the parking aid of MHI2_ER_AU37x_P4203 (MU1168); its other files are the same
+    ...A3_BOOT,
     meshes: { Exterior: 'AU371_Exterieur', Glas: 'AU371_Glass', Interior: 'AU371_Interieur', Tires: 'AU371_Tires', Reflection: 'AU371_Reflection' },
     images: { ATLAS: 'Car_Tex/371/AU371_A3_Limo_BW_Atlas_8bit_2048.png', ATLAS_RGB: 'Car_Tex/371/AU371_A3_Limo_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['/Prefabs/AU371_PA/Q7/Au491/AU491_Exterior', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Glass', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Interior', ...['Exterior', 'Glass', 'Interior'].map((n) => `/Prefabs/AU371_PA_RHD/Q7/AU37X/AU37X_${n}`)],

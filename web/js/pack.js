@@ -8,11 +8,20 @@ export async function sha256(bytes) {
   return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** "NAME:SHA256 ..." of the originals that are Audi's other version of a file (model.also): the installer lets a look only onto an MMI that has the
+ *  same version. '' for the usual firmware */
+export async function originalsFrom(model, originals) {
+  const from = [];
+  for (const [n, sha] of Object.entries(model.also || {})) if (originals[n] && await sha256(originals[n]) === sha) from.push(`${n}:${sha}`);
+  return from.join(' ');
+}
+
 /**
  * custom.sh for this build: CAR (AU492 ...) and MSHA of every file replaced; the repo's own MSHA goes to OLD, so the package
- * also installs over the repo's version. Everything else (checks, backup, rollback) stays as it is.
+ * also installs over the repo's version. from: "NAME:SHA256 ...", the originals that are not the usual firmware's (originalsFrom).
+ * Everything else (checks, backup, rollback) stays as it is.
  */
-export function customScript(template, car, shas, summary, bootSha = '', menuSha = '', ownSha = '') {
+export function customScript(template, car, shas, summary, bootSha = '', menuSha = '', ownSha = '', from = '') {
   let s = template;
   if (!/\nCAR=AU492\n/.test(s)) throw new Error('custom.sh: no CAR');
   s = s.replace(/\nCAR=AU492\n/, `\nCAR=${car}\n`);
@@ -37,6 +46,10 @@ export function customScript(template, car, shas, summary, bootSha = '', menuSha
   if (ownSha) {
     if (!/\nOWNSHA=\n/.test(s)) throw new Error('custom.sh: no OWNSHA');
     s = s.replace(/\nOWNSHA=\n/, `\nOWNSHA=${ownSha}\n`);
+  }
+  if (from) {
+    if (!/\nMADEFROM= /.test(s)) throw new Error('custom.sh: no MADEFROM');
+    s = s.replace(/\nMADEFROM= +/, `\nMADEFROM="${from}"   `);
   }
   const head = '#!/bin/sh\n';
   if (!s.startsWith(head)) throw new Error('custom.sh: unexpected start');
