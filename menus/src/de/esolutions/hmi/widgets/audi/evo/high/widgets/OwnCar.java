@@ -1,7 +1,7 @@
 package de.esolutions.hmi.widgets.audi.evo.high.widgets;
 import de.audi.atip.hmi.event.*;
 import de.esolutions.hmi.widgets.audi.base.*;
-import de.esolutions.hmi.widgets.audi.base.animation.AbstractAnimation;
+import de.audi.atip.hmi.view.IAnimation;
 import de.esolutions.hmi.widgets.audi.base.eal.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 /** The lamps over the MMI's 3D car. There is one car for all pages (Car3DResourceHandler): it drives from the place of one page to that of the next and stands
@@ -19,7 +19,7 @@ final class OwnCar {
     /** the pictures' name for where the car stands; null: it moves, is not seen, or has no lamps there */
     private static String place(Car3DResourceHandler car) throws Exception {
         if (!car.isVisible() || num(car, "opacity") * num(car, "skinOpacity") <= 0f || ((Integer) OwnHook.get(car, "targetViewStage")).intValue() != 0) return null;
-        for (int i = 0; i < MOVES.length; i++) { AbstractAnimation a = (AbstractAnimation) OwnHook.get(car, MOVES[i]); if (a != null && a.isAnimating()) return null; }
+        for (int i = 0; i < MOVES.length; i++) { IAnimation a = (IAnimation) OwnHook.get(car, MOVES[i]); if (a != null && a.isAnimating()) return null; }
         if (car.getMode() == 1) return ((Boolean) OwnHook.get(car, "gyroVisible")).booleanValue() || ((Boolean) OwnHook.get(car, "driveSelectDDBOpen")).booleanValue() ? null : OwnLamps.page("drive");
         String[] names = (String[]) OwnHook.get(car, "widgetIDMapping"); int k = ((Integer) OwnHook.get(car, "currentCarMenuIndex")).intValue(); return names == null || k < 0 || k >= names.length ? null : OwnLamps.page(names[k]);
     }

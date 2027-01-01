@@ -24,7 +24,8 @@ needed on the card). The background of the menus is put back if Audi's is on the
      copy the five files and add `.orig` before `.kzb` (`CARMENU_AU492.kzb` -> `CARMENU_AU492.orig.kzb`).
      Only if you installed coloured light with v1.5-beta5: `menu_background.png` from the same backup too, under that name.
      If you built from the firmware archive (`make_files.sh`), `rescue_card/a4carmenu/` already has them.
-     The card checks each file's size before using it; a wrong file is skipped.
+     The card checks each file's size before using it; a wrong file is skipped. Each A3 variant’s parking aid file (`OPS_AU37x.kzb`) has the same size in
+     `MHI2_ER_AU37x_P4203` (MU1168) and in MU1326, but is another file: take the one from your own car's backup.
 3. Keep this card separate from your normal M.I.B. card, labelled.
 
 ## Use

@@ -79,5 +79,17 @@ use "$T/a3"; check "A3, US: install rc" "$(run install)" 0; check "A3, US: insta
 echo program > "$T/lsd.jxe"; check "A3, Europe with the same package" "$(run install) $([ -f "$J" ] && echo jar)" "0 jar"
 rm "$T/lsd.jxe"; ok3 "no program found"; echo other > "$T/lsd/lsd.sh"; echo "us program" > "$T/lsd.jxe"; ok3 "another start script"
 
+# MU1168's two files belong together. Neither mixed pair should enable the menu module.
+echo "p4203 program" > "$T/lsd.jxe"
+echo "p4203 start" > "$T/lsd/lsd.sh"
+sed -e "s/^P4203_JXE=.*/P4203_JXE=$(sum "$T/lsd.jxe")/" -e "s/^P4203_START=.*/P4203_START=$(sum "$T/lsd/lsd.sh")/" "$f" > "$f.new" && mv "$f.new" "$f"
+use "$T/a3"
+check "MU1168: install" "$(run install) $(there)" "0 yes"
+echo program > "$T/lsd.jxe"
+ok3 "MU1326 program with MU1168 start"
+echo "p4203 program" > "$T/lsd.jxe"
+echo start > "$T/lsd/lsd.sh"
+check "MU1168 program with MU1326 start" "$(run install) $(gone)" "0 yes"
+
 echo "own menus ($SH): $pass passed, $failn failed"
 [ "$failn" = 0 ]

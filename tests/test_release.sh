@@ -61,5 +61,10 @@ for sh in $SHELLS; do
     python3 "$ROOT/tests/test_wifi.py" "$(command -v "$sh")"; check "$sh Wi-Fi card" $? 0
 done
 
+for sh in $SHELLS; do
+    command -v "$sh" >/dev/null && command -v node >/dev/null || continue
+    "$ROOT/tests/test_two_originals.sh" "$(command -v "$sh")"; check "$sh two originals" $? 0
+done
+
 echo "release: $pass passed, $failn failed"
 [ "$failn" = 0 ]

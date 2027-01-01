@@ -52,8 +52,8 @@ export function menuView(car, model, low) {
   return { eye: back(eye.map((v, i) => v - t[i])), C: [0, 1, 2].flatMap((i) => axes.map((a) => a[i])), F, cx, cy, w, h, at: model.menuAt, alone: !!guideOf(model.id)?.alone };
 }
 
-// Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them, the long RS5 Sportback in one: [scale, x, y]
-const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU493-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU494-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
+// Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them, the RS3 sedan and the long RS5 Sportback in one each: [scale, x, y]
+const SMALLER = { 'AU371-rs': { OPS0: [0.97, 1.74, 2] }, rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU493-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU494-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
 /** the model with the pictures' cameras for these bumpers */
 export function viewsFor(model, bumpers) {
   const small = SMALLER[bumpers] || SMALLER[`${model.id}-${bumpers}`];

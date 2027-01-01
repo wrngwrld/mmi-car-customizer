@@ -40,7 +40,7 @@ public final class OwnCustomizerPage implements Runnable {
         IWrappedNode3DText text = OwnFont.text(manager, root, "customizer_" + index, value, face, 2);
         labels[index] = text;
         text.setColor(EALManager.createColorCode(color));
-        text.setPosition(OwnScreen.of(76, 38), y, 0f);
+        text.setPosition(OwnScreen.of(76, 64), y, 0f);
     }
 
     public void show(OwnCustomizer current) {

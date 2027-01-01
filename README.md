@@ -20,7 +20,7 @@ driver's seat.
 **[Undo it](#undo)**
 
 > **For three firmwares only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7, or with
-> `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US), in an A3, S3 or RS3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
+> `MHI2_ER_AU37x_P4203_MU1168` or `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US), in an A3, S3 or RS3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
 
 ## This is what it looks like in the car
 
@@ -72,8 +72,10 @@ tell them, and *Shift lights* in the customizer adds a row of lights that flash 
 lights, in the own menus, in Audi's main menu and on the 3D car in drive select and in the car menu. Not every car reports all of them. An A4
 does not say which headlights are on: there the low beams follow the MMI's night display.
 
+The development version supports `MHI2_ER_AU37x_P4203` (MU1168) on the three-door A3, sedan, Sportback and Cabriolet. The menus and Performance have been tried in the sedan emulator. A test in a real car is still pending.
+
 The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or in an A3, S3 or RS3, whose smaller screen they are laid out for,
-`MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in three real cars, an A4 Avant, an S3 Sportback and an S3 from the US; in the other cars only in Audi's own MMI software on a computer. Make
+`MHI2_ER_AU37x_P4203` (MU1168), `MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in three real cars, an A4 Avant, an S3 Sportback and an S3 from the US; in the other cars only in Audi's own MMI software on a computer. Make
 the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
@@ -233,7 +235,7 @@ You need a computer only once, to prepare the two SD cards.
    *Run individual script*). To add the shortcut, enable *Install own menus* when installing your look. After the restart you can use
    **MMI settings → Car Customizer** even with the Audi design selected. Keep the Wi-Fi card inserted. BACK leaves the session running.
    The QR code opens the browser at the default hotspot address. For other addresses, enter the URL shown. This shortcut has been tested
-   with a simulated card in the A4 emulator only. If it fails to start, use the Green Engineering Menu as before.
+   with a simulated card in the A4 and A3 sedan emulators. If it fails to start, use the Green Engineering Menu as before.
 4. The script copies original files to the card: the A4's, or on an A3 or S3 the A3's. This takes a minute or two, only the first time. Then it shows an address such as
    `http://10.173.189.1:49152` and a PIN. Nothing on the MMI has been changed so far.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that this Wi-Fi

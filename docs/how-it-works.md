@@ -27,6 +27,11 @@ For everybody who wants to know what happens inside, change something or add a c
 These are the Avant's. Every car has its own files, with its code instead of `AU492`: sedan `AU491`, allroad `AU496`, A5 Sportback,
 Coupé and Cabriolet `AU493`, `AU494` and `AU495`, Q2 `AU276`, Q5 `AU426`, Q7 `AU736`. The allroad shares the Avant's parking aid, the Q2 has no trailer assist.
 
+**Each A3 parking aid file** (AU370, AU371, AU373 or AU375) exists in two versions of the same size: MU1326 has one, `MHI2_ER_AU37x_P4203` (MU1168) the other. Only the 16-byte identifier differs. The
+car's other three files are the same in both. The installer finds out which one an MMI has, saves that one and puts that one back. A look says into
+which one it was drawn (`MADEFROM` in `custom.sh`, `FROM` in the phone's order; `also` in `web/js/models.js`). On an MMI with the other one the
+parking aid stays as it is and the other screens get the look.
+
 The installer keeps the checksums of what it installed on the card (`a4carmenu_backup/installed_sha256.txt`). That is why you can go
 from one look to another without restoring in between.
 
@@ -255,11 +260,12 @@ tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the
 tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
 tests/test_menu.sh /bin/ksh          # a customizer package with coloured light behind the menus
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
+tests/test_two_originals.sh /bin/ksh # no Audi files needed: a file of which Audi has two versions (part of test_release.sh)
 node tests/random_looks.mjs 10         # ten random looks for each car: does everything fit? (slow, not part of all.sh)
 node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car; is the preview exact? (not part of all.sh)
 ```
 
-All but `test_release.sh` need the `.kzb` files (build them first); the customizer's tests need Node, the click test also Chrome and
+All but `test_release.sh` and `test_two_originals.sh` need the `.kzb` files (build them first); the customizer's tests need Node, the click test also Chrome and
 `npm install --no-save puppeteer-core`.
 
 ## Limits

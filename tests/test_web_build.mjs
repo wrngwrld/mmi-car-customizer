@@ -640,6 +640,10 @@ const PAGE_COUNT = { AU496: 35, AU493: 36, AU494: 36, AU495: 36, AU276: 27, AU42
 for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-' + m.id)) {
   const { createHash } = await import('node:crypto'), read = (p) => readFileSync(root + p, 'utf8');
   const installer = read('sd_package/mod/custom.sh'), server = read('wifi_card/server.py'), rescue = read('rescue_card/Launcher/stuff.sh');
+  if (m.id.startsWith('AU37')) {
+    const ops = m.fileOf.OPS, alternate = m.also?.[ops];
+    check(`${m.label}: MU1168 parking aid`, !!alternate && alternate !== m.sums[ops] && installer.includes(`${ops}) ALSO=${alternate} ;;`));
+  }
   for (const n of m.files) {
     check(`${n} in the installer`, installer.includes(`${n}) OSHA=${m.sums[n]}\n`) && installer.includes(`        ${n}) OLD="`));
   }
@@ -823,6 +827,11 @@ for (const m of Object.values(MODELS).filter((x) => x.sport)) if (part('sport-' 
   const plain = await buildAll(files, m, wheels, look);
   for (const kind of Object.keys(m.sport).filter((k) => k !== 'rs4')) {                    // (the RS4: above)
     const what = `${m.label} ${bumperName(m, kind)}`, b = await buildAll(files, m, wheels, { ...look, bumpers: kind }), car = new CarFile(b[name], m), N = car.mesh('Exterior'), used = N.subs.map((s) => new Set(s.indices));
+    if (m.id === 'AU371' && kind === 'rs') {
+      const { width, data } = pictures(b[m.fileOf.OPS], m, 'OPS')[0].img;
+      const bottom = data.subarray(data.length - 4 * width);
+      check('RS3 sedan: room below the diffuser', bottom.every((v, i) => i % 4 !== 3 || v === 0));
+    }
     check(`${what}: sizes`, m.files.every((n) => b[n].length === files[n].length));
     check(`${what}: materials as before`, N.subs.map((s) => s.mat).sort().join() === E.subs.map((s) => s.mat).sort().join());
     check(`${what}: points in range`, N.subs.every((x) => x.indices.every((i) => i < N.count)) && N.positions.every(Number.isFinite) && N.uvs.every(Number.isFinite));

@@ -8,9 +8,7 @@
 #   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
 #                                    unit; for the customizer, works without any .kzb on the card)
 #
-# For MHI2Q_ER_AUG22_P5092 (MU1329) and, for the A3 / S3 (8V), MHI2_ER_AU37x_P5089 (MU1326) or MHI2_US_AU37X_K5512 (MU1484; their
-# car files are the same, in the folder HMISystemEvoHighScale, found by itself): every file on the unit must be exactly the original
-# or exactly one of our modified ones (SHA-256), otherwise nothing is changed.
+# MU1329 (A4 family), MU1168, MU1326 and MU1484 (A3 family). Check each original or installed file by SHA-256.
 # Before the first install the unit's own files are saved to <card>/a4carmenu_backup/.
 # Writes go to a temporary name, are checked, and only then replace the real file.
 # Everything is logged to <card>/a4carmenu_log.txt.
@@ -80,15 +78,32 @@ MENUSHA=
 # The own menus (Front, Silhouette, Horizon and the others): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
 # by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
 # file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed; FWA3: the A3's,
-# of MU1326 (Europe) or MU1484 (US), whose lsd.sh is the same.
+# of MU1326 (Europe) or MU1484 (US), whose lsd.sh is the same. MU1168 has its own pair.
 LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}
 FWS="${A4_JXE:-/ifs/lsd.jxe}:8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48 $LSD/lsd.sh:48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2"
 FWA3="${A4_JXE:-/ifs/lsd.jxe}:6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423|ab836c3413e0045a0ec738e8364ff43698f0bcffa0014587e602905ae633d457 $LSD/lsd.sh:d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3"
+P4203_JXE=212546c2ae83858a46193122966d59e5484d96a5352cd182e17974a664e2d724
+P4203_START=b51787170dd215d3877f8247b2cf2c23f3ef69feb31a74dd41ae0557a557a34a
 OWNSHA=
 LOOK=              # folder of a look that came from the phone (MODE wifi)
-# info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
+MADEFROM=          # "NAME:SHA256 ...", filled in by the customizer: which of Audi's versions a look was drawn into, if it is not the first (OSHA)
+# which_original NAME: Audi has two versions of this file (OSHA and ALSO). OSHA becomes the one of this unit, OTHER the other one: the file
+# itself says it, a modified one by what was noted when it was installed, or by the package that is here again
+which_original() {
+    OTHER=$ALSO; onow=$(sha "$TDIR/$1.kzb"); owas=
+    case ${onow:-none} in
+        "$OSHA") return 0 ;;
+        "$ALSO") owas=$ALSO ;;
+        *)  [ "$onow" = "$MSHA" ] && owas=$FROM
+            [ -f "$INSTALLED" ] && while read -r iname isha; do [ "$iname" = "FROM:$onow" ] && owas=$isha; done < "$INSTALLED" ;;
+    esac
+    if [ "$owas" = "$ALSO" ]; then OTHER=$OSHA; OSHA=$ALSO; fi
+    return 0
+}
+# info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed); if Audi has two versions of the
+# file, also OTHER (the one that is not this unit's) and FROM (the one that the look was drawn into)
 info() {
-    OLD=
+    OLD=; ALSO=; OTHER=
     case $1 in
         MEKKA_COMPASS_AU492) OSHA=94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb
             MSHA=aa1e97bfd2f668ced33e7ffefa5956da1bdc787171cbfada5e6fa4e71efe8b92 ;;
@@ -212,6 +227,15 @@ info() {
         MAINWIZARD_AU375) OSHA=94858ead60e3b1f963ba016baaa838608f730b02495fba513481fecb85407b6e
             MSHA= ;;
     esac
+    # Audi's other version of a file, of the same size: the parking aid of MHI2_ER_AU37x_P4203 (MU1168)
+    case $1 in
+        OPS_AU370) ALSO=77d4d40ca46915f375adaf8eaf52e5635215f863c87ee85248e59ce446e78b12 ;;
+        OPS_AU371) ALSO=e908e4aba78740aa49849ec356f14163a25acc4900c753aa7d71974c8e5077b5 ;;
+        OPS_AU373) ALSO=410b6943da905e388d7fffbace0d83f96fadfcd8edb7bb9e70b316d5db03e03b ;;
+        OPS_AU375) ALSO=4630518277ecaf61acb3b66fcff6033111dc2d7f141acef997d665b861a75744 ;;
+    esac
+    FROM=$OSHA
+    for ifrom in $MADEFROM; do [ "${ifrom%%:*}" = "$1" ] && FROM=${ifrom#*:}; done
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
     case $1 in
@@ -285,11 +309,12 @@ info() {
     fi
     # a look from the phone: its checksum takes the place of the ready-made one
     if [ -n "$LOOK" ]; then
-        OLD="$OLD $MSHA"; MSHA=
+        OLD="$OLD $MSHA"; MSHA=; FROM=$OSHA
         while read -r ikey iname isha; do
-            [ "$ikey" = MSHA ] && [ "$iname" = "$1" ] && MSHA=$isha
+            [ "$iname" = "$1" ] && case $ikey in MSHA) MSHA=$isha ;; FROM) FROM=$isha ;; esac
         done < "$LOOK/order.txt"
     fi
+    [ -z "$ALSO" ] || which_original "$1"
     return 0
 }
 PKG=$D/a4carmenu
@@ -374,6 +399,7 @@ source_for() {
     else
         SRC=$PKG/$1.orig.kzb; WANT=$OSHA
         [ "$(sha "$SRC")" = "$OSHA" ] || SRC=$BK/$1.kzb
+        if [ -n "$ALSO" ] && [ "$(sha "$SRC")" != "$OSHA" ]; then SRC=$BK/$1.$OSHA.bak; fi
     fi
     [ "$(sha "$SRC")" = "$WANT" ]
 }
@@ -393,9 +419,9 @@ fi
 # 1. Check every file on the unit and on the card before touching anything.
 # A file that is neither Audi's nor from this card belongs to another mod (one for the parking camera changes OPS, for example): it
 # is left out of NAMES, so nothing below reads, saves or writes it. Only without CARMENU, the 3D car itself, is there no look.
-LEFT=
+LEFT=; STAYS=
 check_all() {
-    keep=; LEFT=
+    keep=; LEFT=; STAYS=
     for n in $NAMES; do
         info $n
         [ -f "$TDIR/$n.kzb" ] || fail "$TDIR/$n.kzb not found (wrong firmware?)"
@@ -410,23 +436,44 @@ check_all() {
                 LEFT="$LEFT $n"; continue ;;
         esac
         if [ "$now" = "$OSHA" ]; then say "$n: original"; stat "$n original"; else say "$n: modified"; stat "$n modified"; fi
+        # a look drawn into the other firmware's file must not come onto this unit
+        if [ "$MODE" = install ] && [ -n "$ALSO" ] && [ -n "$MSHA" ] && [ "$FROM" != "$OSHA" ]; then
+            say "$n: left as it is, this look was made from the file of another firmware"
+            STAYS="$STAYS $n"; continue
+        fi
         keep="$keep $n"
         case $MODE in backup|wifi) continue ;; esac
         [ "$MODE" = install ] && [ -z "$MSHA" ] && fail "this package has no look for the $LABEL: make one with the customizer"
-        source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
+        source_for $n && continue
+        # Audi's is in its place, and the card only has the other firmware's: nothing to put back here
+        [ "$MODE" = restore ] && [ -n "$ALSO" ] && [ "$now" = "$OSHA" ] && { keep=${keep% $n}; continue; }
+        fail "$SRC on the card is damaged or missing (copy the package again)"
     done
     NAMES=$keep
 }
 
 # 2. Save the unit's own originals to the card once (kept, never overwritten while good).
 save_originals() {
-    for n in $NAMES; do
+    for n in $NAMES $STAYS; do
         info $n
-        [ "$(sha "$TDIR/$n.kzb")" = "$OSHA" ] || continue
-        [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] && continue
+        saved=$BK/$n.kzb
+        source=$TDIR/$n.kzb
+        if [ -n "$OTHER" ]; then
+            # A shared card must also serve the correct original to the phone when both cars already have a look.
+            current=$(sha "$saved")
+            [ "$current" = "$OSHA" ] && continue
+            [ "$(sha "$source")" = "$OSHA" ] || source=$BK/$n.$OSHA.bak
+            [ "$(sha "$source")" = "$OSHA" ] || continue
+            if [ "$current" = "$OTHER" ]; then
+                mv -f "$saved" "$BK/$n.$OTHER.bak" || fail "cannot write to $BK"
+            fi
+        else
+            [ "$(sha "$source")" = "$OSHA" ] || continue
+            [ "$(sha "$saved")" = "$OSHA" ] && continue
+        fi
         mkdir -p "$BK" || fail "cannot create $BK"
-        cp "$TDIR/$n.kzb" "$BK/$n.kzb"; flush
-        [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || fail "backup of $n to $BK did not verify"
+        cp "$source" "$saved"; flush
+        [ "$(sha "$saved")" = "$OSHA" ] || fail "backup of $n to $BK did not verify"
         say "original saved: $BK/$n.kzb"
     done
 }
@@ -611,7 +658,7 @@ for n in $NAMES; do
     # Already right: skip.  (A restore over an original still writes: that is the test run.)
     [ "$MODE" = install ] && [ "$(sha "$TARGET")" = "$WANT" ] && { say "$n: already up to date"; continue; }
     if [ "$MODE" = install ] && ! noted; then       # before the write: a file that is not on this list would be refused by the next look
-        mkdir -p "$BK" 2>/dev/null; ( echo "$n $WANT" >> "$INSTALLED" ) 2>/dev/null
+        mkdir -p "$BK" 2>/dev/null; ( [ -z "$ALSO" ] || echo "FROM:$WANT $OSHA"; echo "$n $WANT" ) >> "$INSTALLED" 2>/dev/null
         noted || { say "FAILED: the card cannot be written (locked or full?). $n and the files after it were not changed."; exit 1; }
     fi
     put "$SRC" "$WANT"
@@ -733,9 +780,18 @@ own_on() {
     pack=${LOOK:-$PKG}/own_menus.pack
     [ "$(sha "$pack")" = "$OWNSHA" ] || { ERR="own_menus.pack on the card is damaged or missing"; return 1; }
     say "own menus: looking at the MMI's program, this takes a moment"
-    fw="$FWS" fwn="MHI2Q_ER_AUG22_P5092 MU1329"; case $CAR in AU37?) fw=$FWA3 fwn="MHI2_ER_AU37x_P5089 MU1326 or MHI2_US_AU37X_K5512 MU1484" ;; esac
+    fw="$FWS" fwn="MHI2Q_ER_AUG22_P5092 MU1329"
+    case $CAR in
+        AU37?) fw=$FWA3 fwn="MHI2_ER_AU37x_P5089 MU1326, MHI2_ER_AU37x_P4203 MU1168 or MHI2_US_AU37X_K5512 MU1484" ;;
+    esac
     for f in $fw; do
-        case "|${f#*:}|" in *"|$(sha "${f%%:*}")|"*) ;; *) false ;; esac || { own_off; ERR="${f%%:*} is not the one of $fwn, they are only for that firmware"; return 1; }
+        digest=$(sha "${f%%:*}")
+        # Keep the older program paired with its own start script. Hash the large JXE only once.
+        if [ "$fw" = "$FWA3" ] && [ "${f%%:*}" = "${A4_JXE:-/ifs/lsd.jxe}" ] && [ "$digest" = "$P4203_JXE" ]; then
+            [ "$(sha "$LSD/lsd.sh")" = "$P4203_START" ] || { own_off; ERR="lsd.sh is not the one of MU1168"; return 1; }
+            break
+        fi
+        case "|${f#*:}|" in *"|$digest|"*) ;; *) own_off; ERR="${f%%:*} is not the one of $fwn, they are only for that firmware"; return 1 ;; esac
     done
     own_off || return 1
     mkdir -p "$OWNPICS" 2>/dev/null
@@ -777,5 +833,6 @@ case $OWN$CAR in
     1*) say "Own menus: choose one in MENU, MMI settings, Design." ;;
 esac
 [ -z "$LEFT" ] || say "Left as they are (another mod's):$LEFT"
+[ -z "$STAYS" ] || say "Left as they are (the look was made from another firmware's files):$STAYS"
 restart_mmi " to see it"
 exit 0
