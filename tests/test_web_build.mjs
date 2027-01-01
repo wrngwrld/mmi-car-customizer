@@ -22,7 +22,7 @@ import { menuPictures, PAGES } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { glassRoofOf } from '../web/js/glassroof.js';
 import { RIMS } from '../web/js/rims.js';
-import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
+import { CALIPER, camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -1077,6 +1077,16 @@ for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
     check(`${m.label}, ${w}: only they are red`, n >= 60 * (S / 2048) ** 2 && n <= 330 * (S / 2048) ** 2, n);
     check(`${m.label}, ${w}: none without`, bare.car.bytes?.length === base.car.bytes?.length && !atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).some((v) => v === undefined) && atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).length === S * S);
     if (w === last) { const made = await buildCarmenu(bytes, m, o, base); check(`${m.label}, ${w}: built with red calipers`, made.length === bytes.length && new CarFile(made, m).image('ATLAS').img.channels === 3); }
+  }
+}
+
+// the RS3's front calipers: larger than the S3's, and its lettering can be read on both sides; those behind stay
+if (part('calipers-AU371') && existsSync(root + 'files/CARMENU_AU371.orig.kzb')) {
+  const m = MODELS.AU371, bytes = new Uint8Array(readFileSync(root + 'files/CARMENU_AU371.orig.kzb'));
+  for (const w of Object.keys(OWN)) {
+    const size = (kind) => { const r = ownWheels(bytes, m, wheels, w, null, kind), t = new CarFile(r.bytes, m).mesh('Tires'), S = r.atlas.width, out = {}; for (const { mat, indices } of t.subs) if (mat === MAT.RIM) for (const i of indices) if (r.atlas.data[Math.floor((1 - t.uvs[2 * i + 1]) * S) * S + Math.floor(t.uvs[2 * i] * S)] >= CALIPER) { const k = t.positions[3 * i] < 0 ? 'front' : 'rear', y = t.positions[3 * i + 1]; out[k] = [Math.min(out[k]?.[0] ?? 9, y), Math.max(out[k]?.[1] ?? -9, y)]; } return [out, r.bytes.length]; };
+    const [s, n] = size(true), [rs, n2] = size('rs'), high = ([a, b]) => b - a;
+    check(`AU371, ${w}: the RS3's own calipers in front`, high(rs.front) > 1.1 * high(s.front) && rs.rear.join() === s.rear.join() && n === n2, JSON.stringify([s, rs]));
   }
 }
 

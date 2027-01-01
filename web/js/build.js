@@ -541,7 +541,7 @@ export function baseCar(audis, model, opts, donor, own) {
   // donor: the A5's file, or a function that gives a car menu file by its car
   const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
-  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }, hasCalipers(opts)) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
+  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }, hasCalipers(opts) && (opts.bumpers === 'rs' && model.sport?.rs === 'RS3' ? 'rs' : true)) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
   const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };
