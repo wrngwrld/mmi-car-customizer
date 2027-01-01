@@ -1,0 +1,17 @@
+VC-Overlay-Test für Audi A4 mit MHI2Q P5092 (MU1329)
+
+1. Nur im Stand testen. Auf der M.I.B.-SD-Karte vorhandene Dateien
+   mod/custom.sh und mod/command.sh sichern. Das ZIP auf die Karte entpacken.
+2. CarPlay trennen, „Maps on Cluster“ ausschalten und im VC die Audi-Karte wählen.
+3. Im Green Engineering Menu über M.I.B. → Advanced Settings →
+   Run Custom Script starten. Ältere M.I.B.-Versionen sagen „Run individual script“.
+4. Rund 15 Sekunden Phase A, danach rund 15 Sekunden Phase B.
+   In A könnte die Karte noch unverändert bleiben. Wenn erst B wirkt, sollte
+   dort „TEST Phase B“ mit Drehzahlbogen und drei Vergleichsfeldern erscheinen.
+   Achte darauf, ob die Karte zwischen den Feldern und durch die beiden
+   halbtransparenten Felder sichtbar bleibt und die Audi-Anzeigen sichtbar sind.
+5. Am Ende sollte die Audi-Karte wieder allein erscheinen. Bei Problemen
+   das MMI normal neu starten. Danach die ursprünglichen SD-Startskripte zurückkopieren.
+6. Schick vc-probe-*.txt und die vorhandenen vc-probe-*-A.png / -B.png.
+   Bildschirmfotos können je nach Gerät fehlschlagen. Ein Foto mit dem Handy
+   ist dann hilfreich. Private Kartendetails bei Bedarf vor dem Teilen abdecken.

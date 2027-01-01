@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual Cockpit · Performance</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;min-height:100vh;background:#090a0d;color:white;font:16px -apple-system,system-ui,sans-serif;display:grid;place-items:center}
+main{width:min(1440px,96vw);padding-block:3vh}header,section,label{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{margin:0 1% 22px;justify-content:space-between}h1{font-size:clamp(20px,3vw,34px);font-weight:550;letter-spacing:-.03em;margin:0}small{color:#acb0b9;letter-spacing:.06em}
+canvas{display:block;width:100%;border-radius:24px;border:1px solid #282930;background:#000}
+section{padding:22px 1%;justify-content:space-between}label{flex:1;min-width:215px}input{accent-color:#e5e7ee;flex:1;min-width:80px}button{background:#24252c;border:1px solid #45474e;color:#fff;border-radius:12px;padding:12px 17px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#fafafa;color:#121316}output{min-width:52px;font-variant-numeric:tabular-nums}p{color:#a7aab2;margin:0 1%;font-size:14px}
+</style>
+<main><header><h1>Virtual Cockpit · Performance</h1><small>SIMULATION &nbsp; / &nbsp; 1440 × 542</small></header>
+<canvas width="1440" height="542"></canvas>
+<section><button id="play">Fahrt starten</button><label>km/h <input id="speed" type="range" min="0" max="280" value="0"><output></output></label>
+<label>U/min <input id="rpm" type="range" min="0" max="7000" step="50" value="3400"><output></output></label>
+<button id="instruments" aria-pressed="true">Instrumente</button><button id="units">mph</button><button id="reset">Zurücksetzen</button></section>
+<p>Simulierte Messwerte. „Instrumente“ blendet den angenäherten Audi-Rahmen aus und zeigt die reine Kartenebene.</p></main>
+<script>
+const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
+const {exports:vc}=new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob('INSERT_WASM'),c=>c.charCodeAt(0))));
+const tau=Math.PI*2;
+function text(s,x,y,size,color='#fff',weight=500){
+ ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y);
+}
+function arc(r,a,b,w,c){
+ ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()
+}
+function dial(x,val,max,left){
+ ctx.save();ctx.translate(x,386);
+ const theta=n=>2.30+4.82*n/max;
+ let face=ctx.createRadialGradient(0,0,45,0,0,149);
+ for(const [k,c] of [[0,'#1c1d21'],[.56,'#08090c'],[.84,'#333339'],[.87,'#0b0b0e'],[1,'#030304']])face.addColorStop(k,c);
+ ctx.fillStyle=face;ctx.beginPath();ctx.arc(0,0,149,0,tau);ctx.fill();
+ arc(140,0,tau,2,'#77777c');arc(128,0,tau,4,'#e1e2e7');arc(76,0,tau,2,'#87878d');arc(72,0,tau,2,'#303036');
+ for(let n=0;n<=max*4;n++){
+  let a=theta(n/4),c=left&&n>=24?'#ff592c':'#f5f5f7';
+  arc(121,a-.009,a+.009,n%4?5:12,c);
+  if(n%4===0)text(n/4*(left?1:40),100*Math.cos(a),100*Math.sin(a),left?21:17,c,650)
+ }
+ let a=theta(Math.min(max,val));ctx.rotate(a);ctx.shadowBlur=9;ctx.shadowColor='#ff492a';ctx.fillStyle='#ff592d';ctx.fillRect(77,-3,54,6);ctx.shadowBlur=0;ctx.rotate(-a);
+ text(left?(val===0?'P':gear):Math.round(val*40),0,-9,45,'white',650);
+ text(left?'DYNAMIC':mph?'MPH':'KM/H',0,26,14,'#eeeeef',650);
+ text(left?'1/min × 1000':mph?'mph':'km/h',0,107,13);ctx.restore()
+}
+let mph=false,show=true,playing=false,start=0,gear='P';
+function draw(t){
+ const speed=+$('speed').value,rpm=+$('rpm').value,shown=Math.round(speed*(mph?.621371:1));
+ const accel=playing && t<7,torque=accel?Math.round(375+30*Math.sin(t*2)):speed?140:54;
+ let timer=playing?Math.min(mph?580:600,Math.floor(t*100)):speed?-32768:-1;
+ const ptr=vc.frame(shown,+mph,rpm,accel?135:speed?34:-70,Math.round(torque*rpm/9549*(mph?1.341:1.36)),torque,accel?47:speed?12:3,timer);
+ ctx.putImageData(new ImageData(new Uint8ClampedArray(vc.memory.buffer,ptr,1440*542*4),1440,542),0,0);
+ for(let id of ['speed','rpm'])$(id).nextElementSibling.value=$(id).value;
+ if(!show)return;
+ let shade=ctx.createLinearGradient(0,0,0,542);shade.addColorStop(0,'#000');shade.addColorStop(.14,'#0000');shade.addColorStop(.72,'#0000');shade.addColorStop(.89,'#08090b');shade.addColorStop(1,'#000');
+ ctx.fillStyle=shade;ctx.fillRect(0,0,1440,542);
+ ctx.strokeStyle='#8b8b92';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(238,18);ctx.lineTo(330,59);ctx.lineTo(1110,59);ctx.lineTo(1202,18);ctx.stroke();
+ text(mph?'175 mi':'282 km',425,34,22);text('Performance',720,34,23);text('22:36',1020,34,22);
+ ctx.fillStyle='#34343a';ctx.fillRect(270,444,900,2);text('23.5 °C',425,475,23);text('DYNAMIC',720,475,19,'#dedede',600);
+ gear=speed?'D'+Math.min(7,1+Math.floor(speed/43)):'P';
+ dial(150,rpm/1000,8,true);dial(1290,shown/40,8,false);
+}
+function pause(){playing=false;$('play').textContent='Fahrt starten';$('play').setAttribute('aria-pressed','false')}
+function loop(now){
+ if(!playing)return;
+ let t=(now-start)/1000,s=Math.max(0,Math.min(t*100/6,120,120-(t-9)*24));
+ $('speed').value=Math.round(s);$('rpm').value=900+(s%43)*123;
+ if(t>=14){pause();draw(0);return}
+ draw(t);requestAnimationFrame(loop)
+}
+$('play').onclick=()=>{if(playing)return pause();playing=true;start=performance.now();$('play').textContent='Pause';$('play').setAttribute('aria-pressed','true');requestAnimationFrame(loop)};
+$('units').onclick=()=>{mph=!mph;$('units').textContent=mph?'km/h':'mph';draw(0)};
+$('instruments').onclick=()=>{show=!show;$('instruments').setAttribute('aria-pressed',String(show));draw(0)};
+$('reset').onclick=()=>{pause();$('speed').value=0;$('rpm').value=3400;draw(0)};
+$('speed').oninput=$('rpm').oninput=()=>{pause();draw(0)};
+draw(0)
+</script></html>
