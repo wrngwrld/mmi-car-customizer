@@ -19,8 +19,12 @@ driver's seat.
 **[Which cars](#which-cars)** ·
 **[Undo it](#undo)**
 
-> **For three firmwares only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7, or with
-> `MHI2_ER_AU37x_P4203_MU1168` or `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US), in an A3, S3 or RS3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
+> **Supported MIB2 High firmware**
+> - A4, A5, Q2, Q5 or Q7 — `MHI2Q_ER_AUG22_P5092_MU1329`
+> - A3, S3 or RS3 (8V) — `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US)
+> - A3, S3 or RS3 (8V) on the development branch only — `MHI2_ER_AU37x_P4203_MU1168` (Europe)
+>
+> You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
 
 ## This is what it looks like in the car
 
