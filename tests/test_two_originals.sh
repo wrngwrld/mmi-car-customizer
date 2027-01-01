@@ -15,7 +15,7 @@ mkdir "$T/files" "$T/unit"
 for n in $NAMES; do echo "audi $n" > "$T/files/$n"; done; echo "audi P4203 $O" > "$T/files/$O.p4203"
 cp "$ROOT/sd_package/mod/custom.sh" "$T/custom.sh"
 swap() { sed "s/$1/$2/g" "$T/custom.sh" > "$T/new" && mv "$T/new" "$T/custom.sh"; }
-check "the installer knows both" "$(grep -c "OPS_AU371) OSHA=$OLDFW\$\|OPS_AU371) ALSO=$NEWFW ;;\$" "$T/custom.sh")" 2
+check "the installer knows both" "$(grep -c -e "OPS_AU371) OSHA=$OLDFW\$" -e "OPS_AU371) ALSO=$NEWFW ;;\$" "$T/custom.sh")" 2
 swap "$OLDFW" "$(sum "$T/files/$O")"; swap "$NEWFW" "$(sum "$T/files/$O.p4203")"
 for n in MEKKA_COMPASS_AU371 CARMENU_AU371 MAINWIZARD_AU371; do swap "$(sed -n "s/^ *$n) OSHA=//p" "$T/custom.sh")" "$(sum "$T/files/$n")"; done
 
