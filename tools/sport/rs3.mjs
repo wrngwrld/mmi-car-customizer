@@ -13,15 +13,15 @@ export const RS3F = {
   band: [0.462, 0.523], row: 0.052, pitch: 0.075,
 };
 export function rs3Front(C, K, F = RS3F) {
-  const { tone } = C, { smooth, surf } = C.front, paint = C.paint(), gx = (z, y) => at(S3F.gx, y) + S3F.curve * z * z, w = (y) => at(S3F.hw, y);
+  const { tone, trim } = C, { smooth, surf } = C.front, paint = C.paint(), gx = (z, y) => at(S3F.gx, y) + S3F.curve * z * z, w = (y) => at(S3F.hw, y);
   // the grille: dark behind, honeycomb, the frame's broad lower part with the script
   { const ys = [0.445, 0.6, 0.75, 0.88, 0.955, 1.03], zs = [-1, -0.6, -0.25, 0, 0.25, 0.6, 1]; for (let j = 0; j + 1 < ys.length; j++) { const row = (y) => zs.map((t) => [gx(t, y) + 0.06, y, t * (w(y) + 0.03)]); K.strip(338, row(ys[j]), row(ys[j + 1]), [-1, -0.2, 0], [-1, -0.2, 0], tone(0.03)); } }
   {
-    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.022 && y > F.band[1] - 0.03 && y < 1.04 && !(Math.abs(z) < 0.195 && y > 0.872 && y < 0.985), X: (z, y) => gx(z, y) + 0.006, pitch: F.pitch, row: F.row, box: [-0.675, 0.5, 0.66, 1.04], uv: tone(0.3), wall: tone(0.05), n: [-0.97, 0.12, 0], sides: [1] }); }
+    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.022 && y > F.band[1] - 0.03 && y < 1.04 && !(Math.abs(z) < 0.195 && y > 0.872 && y < 0.985), X: (z, y) => gx(z, y) + 0.006, pitch: F.pitch, row: F.row, box: [-0.675, 0.5, 0.66, 1.04], uv: trim(0.8), wall: tone(0.05), n: [-0.97, -0.2, 0], inner: [-0.97, -0.2, 0], sides: [1] }); }
   // a dark wall between honeycomb and back, all along the frame: from the side one would see the paint behind it
   { const O = [[0, 1.036], [0.25, 1.036], [w(1.03), 1.034], ...[1, 0.965, 0.93, 0.88, 0.8, 0.7, 0.6, 0.5].map((y) => [w(y) + 0.024, y])], row = (d, e) => O.map(([z, y], i) => [gx(z, y) + d, y + (i < 3 ? e : 0), z + (i > 1 ? e : 0)]);
     K.sheet(338, [row(-0.018, 0), row(0.066, 0.008)], tone(0.02), { face: -1, flat: () => [-0.97, -0.24, 0] }); }
-  const alu = C.trim(0.8);
+  const alu = trim(0.8);
   { const n = 25, zs = (y) => Array.from({ length: n }, (_, i) => (i / (n - 1) * 2 - 1) * (w(y) + 0.012)), row = (y, d) => zs(y).map((z) => [gx(z, y) + d, y, z]), N = (u) => (i) => [-1, u, 0.38 * zs(0.5)[i]];
     K.strip(336, row(F.band[1], 0.004), row(F.band[1] - 0.006, -0.012), N(0.9), N(0.25), alu); K.strip(336, row(F.band[1] - 0.006, -0.012), row(F.band[0] - 0.01, -0.014), N(0.12), N(-0.05), alu); K.strip(338, row(F.band[1], 0.004), row(F.band[1] - 0.004, 0.05), [-0.2, 1, 0], [-0.2, 1, 0], tone(0.05));
     const h = 0.0262, W = quattroWidth(h), y0 = 0.483, on = (a, b) => { const z = 0.01 - W / 2 + a, y = y0 + b; return [[gx(z, y) - 0.014, y, z], norm([-1, 0.1, 0.38 * z])]; };
@@ -38,13 +38,13 @@ export function rs3Front(C, K, F = RS3F) {
   const holes = [F.slot, F.mouth, F.gill].map((o, i) => round([[(o[0][0] + o.at(-1)[0]) / 2, (o[0][1] + o.at(-1)[1]) / 2], ...o, [(o[0][0] + o.at(-1)[0]) / 2, (o[0][1] + o.at(-1)[1]) / 2]], [0.012, 0.02, 0.008][i], 3).slice(0, -1));
   K.panel(336, T, B, X, paint, { cols: 52, rows: 22, holes });
   K.well(holes[0], X, { deep: 0.09, narrow: 0.9, wall: tone(0.06), back: tone(0.02) }); K.well(holes[2], X, { deep: 0.07, narrow: 0.9, wall: tone(0.06), back: tone(0.02) }); K.well(holes[1], X, { deep: 0.085, narrow: 0.95, rim: tone(0.12), wall: tone(0.07), back: tone(0.02) });
-  { const M = holes[1], c = [0.98, 0.53], small = M.map(([z, y]) => [c[0] + (z - c[0]) * 1.09, c[1] + (y - c[1]) * 1.09]); K.combRS({ inside: within(small), X: (z, y) => smooth(z, y) + 0.04, pitch: 0.062, row: 0.046, w: 0.0036, box: [0.78, 0.38, 1.18, 0.7], uv: tone(0.13), wall: tone(0.04), n: [-0.97, 0.1, 0.25], deep: 0.02 }); }
+  { const M = holes[1], c = [0.98, 0.53], small = M.map(([z, y]) => [c[0] + (z - c[0]) * 1.09, c[1] + (y - c[1]) * 1.09]); K.combRS({ inside: within(small), X: (z, y) => smooth(z, y) + 0.04, pitch: 0.062, row: 0.046, w: 0.0036, box: [0.78, 0.38, 1.18, 0.7], uv: trim(0.8), wall: tone(0.04), n: [-0.97, -0.2, 0], inner: [-0.97, -0.2, 0], deep: 0.02 }); }
   // the blade all along the lower edge, a second one below its outer part
   const crease = [[0, 0.424], [0.3, 0.424], [0.45, 0.4235], ...B], zs = [0, 0.1, 0.2, 0.3, 0.4, 0.47, 0.528, 0.56, 0.585, 0.612, 0.64, 0.665, 0.69, 0.75, 0.82, 0.9, 1, 1.08, 1.14, 1.18, 1.212], out = (z) => 0.05 - 0.044 * fade(1.12, 1.215, z), y3 = [[0, 0.383], [0.2, 0.38], [0.35, 0.371], [0.5, 0.36], [0.62, 0.35], [0.72, 0.346], [1.0, 0.344], [1.212, 0.343]];
   const row = (y, d) => zs.map((z) => [smooth(z, Math.min(y(z), 0.6)) - d(z), y(z), z]), c0 = (z) => at(crease, z), sh = (z) => 0.03 * fade(0.53, 0.66, z) * (1 - fade(1.15, 1.215, z)), v3 = (z) => at(y3, z);
   const gap = (z) => Math.max(v3(z) + 0.002, c0(z) - 0.012 - 0.03 * (1 - fade(0.5, 0.69, z)));
-  K.sheet(336, [row(c0, (z) => sh(z) - 0.004), row((z) => (c0(z) + gap(z)) / 2, (z) => sh(z) * 0.6 - 0.024), row(gap, (z) => sh(z) * 0.5 - 0.03)], (j, i) => (zs[i] < 0.6 && j ? C.paint(0.2) : paint), { face: -1 });
-  K.sheet(336, [row(gap, (z) => sh(z) * 0.5 - 0.03), row((z) => v3(z) + 0.001, (z) => out(z) - 0.012), row(v3, (z) => out(z))], (j) => (j === 2 ? paint : C.paint(0.2)), { face: -1, flat: (s, j, i) => norm([-0.35, 1, 0.1 * s]) });
+  K.sheet(336, [row(c0, (z) => sh(z) - 0.004), row((z) => (c0(z) + gap(z)) / 2, (z) => sh(z) * 0.6 - 0.024), row(gap, (z) => sh(z) * 0.5 - 0.03)], trim(0.15), { face: -1 });
+  K.sheet(336, [row(gap, (z) => sh(z) * 0.5 - 0.03), row((z) => v3(z) + 0.001, (z) => out(z) - 0.012), row(v3, (z) => out(z))], trim(0.15), { face: -1, flat: (s, j, i) => norm([-0.35, 1, 0.1 * s]) });
   K.sheet(336, [row(v3, (z) => out(z)), row((z) => v3(z) - 0.012, (z) => out(z) + 0.004), row((z) => v3(z) - 0.024, (z) => out(z) - 0.012)], paint, { face: -1 });
   K.sheet(338, [row((z) => v3(z) - 0.024, (z) => out(z) - 0.012), row((z) => v3(z) - 0.026, (z) => out(z) - 0.06)], tone(0.04), { flat: () => [-0.2, -1, 0] });
   { const e = zs.filter((z) => z > 0.68), r = (y, d) => e.map((z) => [smooth(z, 0.36) - d(z), y(z), z]), low = (z) => 0.302 - 0.02 * fade(0.95, 1.2, z) + 0.02 * (1 - fade(0.68, 0.76, z)), o = (z) => 0.03 * fade(0.68, 0.76, z) - 0.03 * fade(1.12, 1.215, z); K.sheet(336, [r((z) => v3(z) - 0.025, (z) => o(z) - 0.004), r((z) => v3(z) - 0.030, o), r((z) => (v3(z) + low(z)) / 2 - 0.01, (z) => o(z) * 0.9), r(low, (z) => o(z) * 0.6)], paint, { face: -1 }); K.sheet(338, [r(low, (z) => o(z) * 0.6), r((z) => low(z) + 0.004, (z) => -0.3)], tone(0.02), { flat: () => [0, -1, 0] }); }
@@ -76,7 +76,7 @@ export function rs3Rear(C, K, D = {}) {
   { const rows = [0, 0.12, 0.3, 0.55, 0.8, 1], got = K.sheet(336, rows.map((t) => L.map((b) => { const y = b[1] + (bot(b[0]) - b[1]) * t; return [deep(b[0], y), y, b[0]]; })), (j) => tone([0.03, 0.08, 0.085, 0.08, 0.075, 0.07][j])); K.cut([got[0]], O); K.cut([got[1]], O.map(([z, y]) => [-z, y])); }
   K.sheet(338, [L.map((b) => [deep(b[0], bot(b[0])), bot(b[0]), b[0]]), L.map((b) => [deep(b[0], bot(b[0])) - 0.3, bot(b[0]) + 0.012, b[0]])], tone(0.02), { flat: () => [0.3, -0.95, 0] });
   { const P = O.map(([z, y]) => [z, Math.max(y, bot(z))]), [c, cy] = R.mid, ring = (k, d) => P.map(([z, y]) => [pan(z, y) + d, y > bot(z) + 1e-6 ? cy + (y - cy) * k : y, c + (z - c) * k]); K.sheet(336, [ring(1.004, 0.001), ring(0.97, -0.012)], tone(0.14)); K.sheet(338, [ring(0.97, -0.012), ring(0.93, -0.14)], tone(0.03)); K.sheet(338, [ring(0.95, -0.14), P.map(() => [pan(c, cy) - 0.15, bot(c) - 0.004, c])], tone(0), { flat: () => [0.3, -0.95, 0] }); }
-  K.pipe({ ...R.pipe, x: pan(...R.pipe.at) + 0.015, slant: -0.12, long: 0.16, tone, rim: 0.62, body: 0.12, wide: 0.07 });
+  K.pipe({ ...R.pipe, x: pan(...R.pipe.at) + 0.015, slant: -0.12, long: 0.16, tone: C.trim, rim: 0.62, body: 0.12, wide: 0.07 });
   // the fins: broad, they get narrower downwards
   for (const z of R.fins) for (const s of [1, -1]) { const f = (y, d, w, sh) => [hull(z, y) + d, y, s * (z + sh + w)], ring = (y, d0, d1, w) => [f(y, d1, w, 0), f(y, d1, -w, 0), [hull(z, y) - d0, y, s * (z - w)], [hull(z, y) - d0, y, s * (z + w)]]; K.block(336, ring(R.fin, 0.16, -0.012, 0.04), ring(bot(z) + 0.014, 0.3, -0.05, 0.037), tone(0.1), tone(0.05)); }
   // three gills in each corner
