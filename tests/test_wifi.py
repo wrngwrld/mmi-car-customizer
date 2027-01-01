@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import os
 import re
+import signal
 import shutil
 import socket
 import subprocess
@@ -319,6 +320,61 @@ for n in ('MEKKA_COMPASS', 'OPS', 'CARMENU', 'MAINWIZARD'):
     src = re.sub(r'(        %s_AU370\) OSHA=)[0-9a-f]{64}' % n, lambda m: m[1] + hashlib.sha256(body).hexdigest(), src)
 open(T + '/custom3.sh', 'w').write(src)
 shutil.copy(T + '/custom3.sh', T + '/card/mod/custom3.sh')
+shortcut = [SHELL, T + '/card/mod/custom3.sh', '--wifi-only']
+mode_file = T + '/card/mod/a4carmenu/MODE'
+for mode in ('install', 'restore', 'wifi-restore'):
+    open(mode_file, 'w').write(mode + '\n')
+    r = subprocess.run(shortcut, env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
+    check('shortcut refuses ' + mode, r.returncode == 1 and r.stdout.strip() == 'FAILED: Wi-Fi card required', r.stdout)
+open(mode_file, 'w').write('wifi\n')
+r = subprocess.run(shortcut, env=dict(env, A4_TDIR=unit3, A4_GO='1'), capture_output=True, text=True)
+check('shortcut starts a fresh Wi-Fi session', r.returncode == 0 and 'PIN: ' in r.stdout, r.stdout)
+
+# The JVM disappears just after the first replacement. Its stdout/stderr reader
+# goes away, but the installer must still verify the rest and finish the log.
+def lost_display():
+    card, target = T + '/shortcut', T + '/shortcut-unit'
+    shutil.copytree(T + '/card/mod', card + '/mod')
+    shutil.copytree(unit3, target)
+    shutil.copy(T + '/custom3.sh', card + '/mod/custom.sh')
+    port = free_port()
+    settings = dict(env, A4_TDIR=target, A4_SECS='30', A4_PORT=str(port), PYTHONUNBUFFERED='1',
+                    LD_LIBRARY_PATH='/unused/hmi', A4_LSD=T + '/no-lsd', A4_OWNKEEP=T + '/no-persist')
+    p = subprocess.Popen([SHELL, card + '/mod/custom.sh', '--wifi-only'], env=settings,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        phone = Server.__new__(Server)
+        phone.port, phone.cookie = port, ''
+        for line in p.stdout:
+            if 'PIN: ' in line:
+                phone.pin = line.strip().split()[-1]
+                break
+        else:
+            raise AssertionError('no PIN from shortcut')
+        check('shortcut login', phone.login()[0] == 303)
+        looks = {}
+        for name in ('MEKKA_COMPASS', 'OPS', 'CARMENU', 'MAINWIZARD'):
+            filename = name + '_AU370'
+            looks[filename] = ('A3 new-look ' + name).encode()
+            check('shortcut upload ' + name, phone.ask('PUT', '/look/' + filename + '.mod.kzb', looks[filename])[0] == 200)
+        check('shortcut install', phone.ask('POST', '/install', 'car=AU370&boot=0')[0] == 200)
+        for line in p.stdout:
+            if 'MEKKA_COMPASS_AU370: written and checked' in line:
+                break
+        else:
+            raise AssertionError('first write never verified')
+        p.stdout.close()
+        p.send_signal(signal.SIGHUP)
+        result = p.wait(60)
+        log = open(card + '/a4carmenu_log.txt').read()
+        check('closed menu: installation finished', result == 0 and 'DONE:' in log and log.count(': written and checked') == 4, log[-500:])
+        check('closed menu: all four files', all(open(target + '/' + n + '.kzb', 'rb').read() == data for n, data in looks.items()))
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+
+lost_display()
 r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
 check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and 'FAILED' not in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
 # what the car said about its lamps comes onto the card when the Wi-Fi card starts, without an install; one that was left over comes first

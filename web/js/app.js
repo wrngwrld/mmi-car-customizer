@@ -173,6 +173,7 @@ function showModelName() {
 }
 /** the page for the chosen car: its settings, or the list of files that are still missing */
 function showModel() {
+  clearTimeout(picturesLater);              // the old car's pictures must not run while the new files load
   localStorage.setItem('a4carmenu.car', model.id);
   showModelName();
   if (IN_CAR && !complete(model)) { loadFromCar(); listFiles(); }
@@ -521,6 +522,7 @@ function update() {
 }
 
 function start() {
+  clearTimeout(picturesLater);              // also on WebGL restore, before replacing the materials
   document.body.classList.add('loaded');
   $('forget').hidden = false;
   car = new CarFile(swapGlass(carmenu(), model), model);

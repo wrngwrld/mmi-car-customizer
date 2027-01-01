@@ -2,7 +2,7 @@
 # The Android app, with nothing but Android's SDK and a JDK: app/build/MMI-App-VERSION.apk
 # Signed with the key in KEYSTORE (its password in KEYSTORE.pass), which has to stay the same: Android only takes an update with the same key.   usage: app/android/build.sh
 set -eu
-cd "$(dirname "$0")"; V=1.10 N=12
+cd "$(dirname "$0")"; V=1.11 N=13
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}; B=$SDK/build-tools/36.0.0; A=$SDK/platforms/android-36/android.jar; K=${KEYSTORE:-$HOME/.android/mmi-obd.keystore}
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/assets" "$T/gen" "$T/classes" "$T/dex" ../build
 # the customizer's page comes along, and which version it is: Web.java compares it with the ones on GitHub. WEB_VERSION=... says it instead

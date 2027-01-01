@@ -89,7 +89,7 @@ public final class OwnCustomizer extends Thread {
         }
     }
 
-    private boolean failed, done;
+    private boolean failed, done, written;
     private synchronized void message(String line) {
         if (line.startsWith("=== MMI car customizer")) {
             address = pin = "";
@@ -109,6 +109,8 @@ public final class OwnCustomizer extends Thread {
         } else if (line.startsWith("order from the phone:") || line.startsWith("--- ")) {
             address = pin = "";
             status("Wird ausgef\u00fchrt. Z\u00fcndung anlassen", "Working. Keep ignition on");
+        } else if (line.endsWith(": written and checked")) {
+            written = true;
         } else if (line.startsWith("Saving:")) {
             status("Speichern. Z\u00fcndung anlassen", "Saving. Keep ignition on");
         } else if (line.startsWith("DONE:")) {
@@ -121,6 +123,8 @@ public final class OwnCustomizer extends Thread {
                 status("WLAN-Hotspot aktivieren", "Turn on the Wi-Fi hotspot");
             else if (line.indexOf("micropython") >= 0)
                 status("M.I.B. auf SD-Karte fehlt", "M.I.B. missing on SD card");
+            else if (!written && !line.startsWith("Do not restart"))
+                status("Fehler. Log auf SD-Karte pr\u00fcfen", "Error. Check the log on the SD card");
             else status("Fehler. Nicht neu starten. Log pr\u00fcfen", "Error. Do not restart. Check log");
         }
     }

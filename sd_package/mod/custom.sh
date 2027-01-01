@@ -17,6 +17,12 @@ set -u
 PATH=/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/usr/bin:/mnt/app/armle/sbin:/mnt/app/armle/usr/sbin:$PATH
 export PATH
 unset LD_PRELOAD
+if [ "${1:-}" = --wifi-only ]; then
+    # The settings page reads our output through a pipe. Losing it must never
+    # interrupt a write, verification or rollback, including after a card update.
+    trap '' PIPE HUP
+    unset LD_LIBRARY_PATH A4_GO
+fi
 
 case $0 in */*) D=${0%/*} ;; *) D=. ;; esac
 D=$(cd "$D" && pwd) || exit 1
@@ -320,12 +326,12 @@ info() {
 PKG=$D/a4carmenu
 CARD=${D%/mod}
 MODE=$(cat "$PKG/MODE" 2>/dev/null) || MODE=
-case $MODE in *wifi*) MODE=wifi ;; *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
 # The settings entry must never start an unattended install or restore.
 if [ "${1:-}" = --wifi-only ] && [ "$MODE" != wifi ]; then
     echo "FAILED: Wi-Fi card required"
     exit 1
 fi
+case $MODE in *wifi*) MODE=wifi ;; *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
 GO=${A4_GO:-}; unset A4_GO       # MODE wifi: goes on with an order from before the card's update
 
 # The card may be mounted read-only: remount the mount point that holds it.
@@ -339,7 +345,11 @@ if ! can_write "$CARD"; then
     done
 fi
 LOG=$CARD/a4carmenu_log.txt
-say() { echo "$*"; ( echo "$*" >> "$LOG" ) 2>/dev/null; }
+say() {
+    # A closed display is optional. Isolate even a shell that exits on EPIPE.
+    ( echo "$*" ) 2>/dev/null || exec >/dev/null 2>&1
+    ( echo "$*" >> "$LOG" ) 2>/dev/null
+}
 fail() { say "FAILED: $*"; say "Nothing was changed."; exit 1; }
 
 say ""

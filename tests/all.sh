@@ -8,6 +8,8 @@ go() { n=$((n+1)); echo "$*" > "$T/$n.name"; ( "$@" > "$T/$n.log" 2>&1; echo $? 
 parts=$(node tests/test_web_build.mjs parts) || { echo "$parts"; exit 1; }
 for p in $parts; do go node tests/test_web_build.mjs "$p"; done
 go sh tests/test_custom_sh.sh ksh; go sh tests/test_custom_sh.sh dash
+# test_release.sh already covers dash and sh. Also run the two-firmware case under ksh.
+go sh tests/test_two_originals.sh /bin/ksh
 go sh tests/test_own_menus.sh /bin/ksh; go sh tests/test_own_menus.sh /bin/dash
 for t in web_package release rescue_block boot menu screens; do go sh "tests/test_$t.sh"; done
 go python3 tests/test_wifi.py; go node tests/test_native.mjs
