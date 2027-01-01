@@ -47,6 +47,15 @@ das Umbenennen der Phasendatei funktionieren. QNX hängt `/tmp` auf
 Ordner und seine reservierte Programmdatei auf. Die Diagnose im Modus
 `audi` schreibt direkt auf die SD-Karte.
 
+## Startdiagnose
+
+Der Launcher setzt `GRAPHICS_ROOT=/proc/boot` und stellt `/proc/boot`
+im Bibliothekssuchpfad voran. Das SD-Protokoll enthält die Suchpfade,
+den Exit-Code des Renderers und dessen sofort ausgegebene Startschritte.
+Ist `cksum` verfügbar, muss der MU1329-Fingerabdruck exakt stimmen.
+Fehlt der Befehl, prüft das Skript nur die Dateigröße von 11112 Bytes
+und protokolliert diese Einschränkung.
+
 ## Build und Prüfung
 
 ```sh

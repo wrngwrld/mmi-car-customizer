@@ -47,10 +47,15 @@ elif command == 'ts':
         (path/'active').write_text('81')
 '''
 mock_renderer = '''
-import os, sys, time
+import os, resource, signal, sys, time
 from pathlib import Path
 assert sys.argv[1:3] == ['96','overlay']
 phase = Path(sys.argv[3])
+resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+print('VC step: eglGetDisplay',flush=True)
+if os.environ.get('GRAPHICS_ROOT') != '/proc/boot' or os.environ['SCENARIO'] == 'startup crash':
+    os.kill(os.getpid(),signal.SIGSEGV)
+assert os.environ['LD_LIBRARY_PATH'].split(':')[0] == '/proc/boot'
 print('VC probe posted first frame',flush=True)
 last = ''
 while True:
@@ -65,7 +70,7 @@ while True:
 '''
 
 
-def filesystem_stubs(path):
+def filesystem_stubs(path, case):
     tools = path/"qnx-bin"
     tools.mkdir()
     scripts = {
@@ -90,6 +95,12 @@ fi
 exec /bin/cp "$@"
 """,
     }
+    # Use just this directory as PATH. Missing cksum really is undiscoverable.
+    for name in ("awk","cat","chmod","grep","ls","mv","rm","sleep","touch"):
+        (tools/name).symlink_to(shutil.which(name))
+    if case not in ("no cksum, correct size", "no cksum, wrong size"):
+        fingerprint = "0 11112" if case == "bad checksum" else "3124452657 11112"
+        scripts["cksum"] = f"echo '{fingerprint}'\n"
     for name, body in scripts.items():
         tool = tools/name
         tool.write_text("#!/bin/sh\n"+body)
@@ -108,15 +119,13 @@ def run(case, context):
         shutil.copytree(root/"sd/mod",path/"mod")
         executable(path/"dmdt",mock_dmdt)
         executable(path/"mod/a4vc/vc-probe",mock_renderer)
-        # Exact checking of the real checksum belongs to the build/device check.
-        # Inject a checksum command only through the temporary script copy.
+        firmware = path/"libdisplayinit.so"
+        firmware.write_bytes(bytes(11111 if case=="no cksum, wrong size" else 11112))
         script = path/"mod/a4vc/run-probe.sh"
-        content = script.read_text().replace('sum=$(cksum < "$FIRMWARE")',
-                                             "sum='3124452657 11112'")
-        tools = filesystem_stubs(path)
+        tools = filesystem_stubs(path,case)
         # run-probe.sh sets its own search path, so inject the QNX stubs here.
-        script.write_text(content.replace("export PATH\n",
-                                         f'PATH="{tools}:$PATH"\nexport PATH\n',1))
+        script.write_text(script.read_text().replace("export PATH\n",
+                                         f'PATH="{tools}"\nexport PATH\n',1))
         if case == "existing directory":
             (path/"run").mkdir()
             (path/"run/marker").write_text("another run")
@@ -130,7 +139,8 @@ def run(case, context):
         jar.parent.mkdir(parents=True)
         jar.touch()  # Package fixture includes LuKa's Jar and advertised windows.
         env = dict(os.environ, A4_DMDT=str(path/"dmdt"), A4_VC_TMP="run", A4_VC_RENDERER="./a4-vc-renderer",
-                   A4_VC_PHASE_SECONDS="1", SCENARIO=case)
+                   A4_VC_PHASE_SECONDS="1", SCENARIO=case, A4_VC_FIRMWARE=str(firmware))
+        env.pop("GRAPHICS_ROOT",None)
         proc = subprocess.Popen(["/bin/sh",path/"mod/command.sh"],env=env,cwd=path,stdout=subprocess.PIPE)
         try:
             if case == "SIGTERM":
@@ -145,7 +155,7 @@ def run(case, context):
                 proc.terminate()
                 proc.wait(timeout=5)
         log = next(path.glob("vc-probe-*.txt")).read_text()
-        assert (proc.returncode==0) == (case in ("normal","photo failure","external switch")), log
+        assert (proc.returncode==0) == (case in ("normal","photo failure","external switch","no cksum, correct size")), log
         for k,v in originals.items():
             assert (path/f"ctx{k}").read_text()==v, log
         commands = path/"commands"
@@ -156,6 +166,10 @@ def run(case, context):
             "mkdir failure": ("cannot create working directory", "mkdir: Permission denied"),
             "copy failure": ("cannot copy renderer", "cp: No space left on device"),
             "existing renderer": ("renderer destination already exists",),
+            "no cksum, wrong size": ("cksum fehlt", "11111 Bytes"),
+            "bad checksum": ("unexpected MU1329 library fingerprint: 0 11112",),
+            "startup crash": ("VC step: eglGetDisplay", "Renderer exit code: 139",
+                              "renderer did not post a frame"),
         }
         if case in early_failure:
             assert not commands.exists(),log
@@ -171,6 +185,13 @@ def run(case, context):
                 expected.append(switch)
             assert commands.read_text().splitlines()==expected, log
             assert (path/"active").read_text()==str(81 if case=="external switch" else context)
+        if case in ("normal","startup crash","no cksum, correct size"):
+            assert "PATH=" in log and "GRAPHICS_ROOT=/proc/boot" in log, log
+            assert "LD_LIBRARY_PATH=/proc/boot:" in log, log
+        if case=="no cksum, correct size":
+            assert "cksum fehlt, nur Größe geprüft: 11112 Bytes" in log, log
+        if case=="startup crash":
+            assert "VC probe posted first frame" not in log, log
         if case=="photo failure":
             assert log.count("screenshot failed")==2,log
         assert not (path/"rmdir-called").exists(),log
@@ -189,5 +210,7 @@ def run(case, context):
 for case, ctx in (("normal",72),("normal",74),("occupied",74),("active CarPlay",81),
                   ("dc failure",74),("crash",74),("photo failure",74),("SIGTERM",74),
                   ("external switch",74),("existing directory",74),("mkdir failure",74),
-                  ("copy failure",74),("existing renderer",74)):
+                  ("copy failure",74),("existing renderer",74),
+                  ("no cksum, correct size",74),("no cksum, wrong size",74),
+                  ("bad checksum",74),("startup crash",74)):
     run(case,ctx)

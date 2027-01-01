@@ -12,7 +12,7 @@ MODE=$3
 DMDT=${A4_DMDT:-/eso/bin/apps/dmdt}
 [ -f "$DMDT" ] || DMDT=/mnt/app/eso/bin/apps/dmdt
 FIRMWARE=${A4_VC_FIRMWARE:-/eso/lib/libdisplayinit.so}
-export LD_LIBRARY_PATH=/eso/lib:/mnt/app/eso/lib:${LD_LIBRARY_PATH:-}
+export LD_LIBRARY_PATH=/proc/boot:/eso/lib:/mnt/app/eso/lib:${LD_LIBRARY_PATH:-}
 export IPL_CONFIG_DIR=/etc/eso/production
 # QNX /tmp is /dev/shmem. Use it for the renderer file only.
 RUN=${A4_VC_TMP:-/ramdisk/a4-vc-probe}
@@ -74,8 +74,10 @@ finish() {
         fi
     fi
     if [ -n "$probe" ]; then
+        # Capture wait even if the child died before the first frame.
         kill -TERM "$probe" 2>/dev/null
         wait "$probe" 2>/dev/null
+        echo "Renderer exit code: $?"
     fi
     if [ "$own_renderer" = 1 ]; then
         rm -f "$RENDERER" || { echo "FAILED: cannot remove renderer $RENDERER"; rc=1; }
@@ -92,8 +94,16 @@ trap 'fail "interrupted by signal"' HUP INT TERM
 mkdir "$RUN" || fail "cannot create working directory $RUN (already exists or unavailable)"
 own_run=1
 
-sum=$(cksum < "$FIRMWARE") || fail "cannot identify libdisplayinit"
-case $sum in '3124452657 11112') ;; *) fail "unexpected MU1329 library fingerprint: $sum" ;; esac
+if command -v cksum >/dev/null 2>&1; then
+    sum=$(cksum < "$FIRMWARE") || fail "cannot identify libdisplayinit"
+    case $sum in '3124452657 11112') ;; *) fail "unexpected MU1329 library fingerprint: $sum" ;; esac
+else
+    [ -f "$FIRMWARE" ] || fail "libdisplayinit not found: $FIRMWARE"
+    listing=$(LC_ALL=C ls -ln "$FIRMWARE") || fail "cannot read libdisplayinit size"
+    size=$(echo "$listing" | awk 'NR == 1 {print $5}')
+    [ "$size" = 11112 ] || fail "cksum fehlt, falsche libdisplayinit-Groesse: $size Bytes (erwartet 11112)"
+    echo "cksum fehlt, nur Größe geprüft: $size Bytes"
+fi
 for query in gs gd gc; do
     "$DMDT" "$query" > "$RUN/$query" 2>&1 || { cat "$RUN/$query"; fail "dmdt $query failed"; }
     printf '\n--- dmdt %s ---\n' "$query"
@@ -119,6 +129,10 @@ esac
 own_renderer=1
 cp "$D/vc-probe" "$RENDERER" || fail "cannot copy renderer to $RENDERER"
 chmod 700 "$RENDERER" || fail "cannot make renderer executable: $RENDERER"
+export GRAPHICS_ROOT=/proc/boot
+echo "PATH=$PATH"
+echo "GRAPHICS_ROOT=$GRAPHICS_ROOT"
+echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
 "$RENDERER" 96 "$MODE" "$RUN/phase" > "$RUN/frames" 2>&1 &
 probe=$!
 for step in 1 2 3 4; do

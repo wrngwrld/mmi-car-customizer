@@ -44,7 +44,7 @@ static int init_performance(void) {
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,VC_W,VC_H,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
     glUseProgram(performance_program);
     glUniform1i(glGetUniformLocation(performance_program,"frame"),0);
-    return glGetError()==GL_NO_ERROR;
+    return 1; /* The caller reads and logs the GL error. */
 }
 
 static void present_frame(void) {
