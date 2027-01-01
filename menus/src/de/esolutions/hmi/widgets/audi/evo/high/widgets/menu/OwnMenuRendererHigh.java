@@ -9,6 +9,17 @@ import de.esolutions.hmi.widgets.audi.evo.widgets.menu.*;
 public class OwnMenuRendererHigh extends MenuRendererHigh {
     private static final int[] LIST = { 1, 2, 3, 4, 5 };
     private final MenuController menu; private final OwnRows rows; private OwnPage page; private final OwnTitle title; private OwnPlayer player; private boolean drawn; private long good;
+    private OwnCustomizer session;
+    private OwnCustomizerPage connection;
+
+    public void customizer(OwnCustomizer next) {
+        session = next;
+        if (next == null && connection != null) {
+            connection.drop();
+            connection = null;
+        }
+    }
+
     public OwnMenuRendererHigh(MenuController c) { super(c); menu = c; rows = new OwnRows(c); title = new OwnTitle(c); }
     protected void applyProperties(RedrawContextHigh rc) { super.applyProperties(rc); own(); }
     /** true: this page's list is ours just now */
@@ -17,6 +28,11 @@ public class OwnMenuRendererHigh extends MenuRendererHigh {
     public void own() {
         if (node == null || nodes[1] == null) return;
         try {
+            if (session != null) {
+                if (connection == null) connection = new OwnCustomizerPage(getEALManager(), node, getInheritedFont(), menu);
+                connection.show(session);
+                return;
+            }
             Object plate = menu.getChildOfRole(4);
             boolean ours = OwnTheme.on() && plate instanceof GlassplateController && !beside(), radio = getInitContext().getScreenID() / 100000 == 1, play = ours && !radio && title.read(), big = ours && !play && rows.read(radio);
             if (page != null && page.made != OwnTheme.now() || player != null && player.made != OwnTheme.now()) drop();
@@ -36,5 +52,5 @@ public class OwnMenuRendererHigh extends MenuRendererHigh {
     /** the options and the left menu slide in beside a page: too narrow for the large list; a notice has its words where the list would be */
     private boolean beside() { for (AbstractWidget w = menu.getParent(); w != null; w = w.getParent()) if (w instanceof DrawerController || w instanceof InstructionTextContoller) return true; return false; }
     private void drop() { OwnPage p = page; OwnPlayer q = player; page = null; player = null; if (getEALManager() == null) return; if (p != null) p.drop(); if (q != null) q.drop(); }
-    public void disconnect() { try { drop(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
+    public void disconnect() { try { customizer(null); drop(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
 }

@@ -107,7 +107,7 @@ prefer one, there is [an app](#the-app-for-iphone-and-android).
 
 ![Four phone screens: the car in 3D, the settings, "Your look is on its way", and the Tools page](docs/img/phone.webp)
 
-1. **Start the script.** The MMI shows an address and a PIN.
+1. **Start the script.** With the new menu module installed, choose **MMI settings → Car Customizer** below *Design*. The first installation uses the Green Engineering Menu (see below). The MMI shows an address and a PIN.
 2. **Open the address on your phone.** The customizer comes straight from your car, with your car's own files already in it.
 3. **Design your car** in 3D and check it on every screen.
 4. **Tap *Install on the MMI*.** Your phone builds the files, the MMI checks and installs them, and restarts in your new look.
@@ -230,7 +230,10 @@ You need a computer only once, to prepare the two SD cards.
    **contents** of its `mod` folder into the `mod` folder on your M.I.B. card. Replace files when asked.
 2. In the car, switch on the MMI's Wi-Fi hotspot and connect your phone to it.
 3. Put the card in and open the Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script** (older M.I.B.:
-   *Run individual script*).
+   *Run individual script*). To add the shortcut, enable *Install own menus* when installing your look. After the restart you can use
+   **MMI settings → Car Customizer** even with the Audi design selected. Keep the Wi-Fi card inserted. BACK leaves the session running.
+   The QR code opens the browser at the default hotspot address. For other addresses, enter the URL shown. This shortcut has been tested
+   with a simulated card in the A4 emulator only. If it fails to start, use the Green Engineering Menu as before.
 4. The script copies original files to the card: the A4's, or on an A3 or S3 the A3's. This takes a minute or two, only the first time. Then it shows an address such as
    `http://10.173.189.1:49152` and a PIN. Nothing on the MMI has been changed so far.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that this Wi-Fi

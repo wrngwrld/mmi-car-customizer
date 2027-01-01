@@ -296,6 +296,11 @@ PKG=$D/a4carmenu
 CARD=${D%/mod}
 MODE=$(cat "$PKG/MODE" 2>/dev/null) || MODE=
 case $MODE in *wifi*) MODE=wifi ;; *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
+# The settings entry must never start an unattended install or restore.
+if [ "${1:-}" = --wifi-only ] && [ "$MODE" != wifi ]; then
+    echo "FAILED: Wi-Fi card required"
+    exit 1
+fi
 GO=${A4_GO:-}; unset A4_GO       # MODE wifi: goes on with an order from before the card's update
 
 # The card may be mounted read-only: remount the mount point that holds it.
