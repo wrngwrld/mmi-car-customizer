@@ -667,9 +667,98 @@ def star():
     return w, pt.picture(3)
 
 
+# ------------------------------------------------------------------ five pairs of slim spokes, each a V from the hub, plain silver
+
+def ten_spoke():
+    """half a pair (x >= 0, the pair's axis up), measured on a 3D model of the wheel: (x, y, z), z = 0 at the lip. The spokes' ridges run out to a point on the lip;
+    inside a pair the hub is hollowed out as far as the cap, the bolts sit between the pairs"""
+    # the face's edge (e) and the opening's (o), inside a pair (1) and between two pairs (2)
+    e1 = [(0, .170, -.128), (.026, .190, -.121), (.046, .216, -.108), (.067, .250, -.088), (.093, .297, -.055), (.105, .334, -.038), (.121, .371, -.023),
+          (.136, .439, -.008), (.160, .578, -.001), (.188, .726, 0), (.207, .855, 0), (.219, .912, 0), (.229, .957, -.003)]
+    o1 = [(0, .306, -.190), (.030, .309, -.195), (.057, .325, -.168), (.071, .343, -.153), (.088, .380, -.138),
+          (.109, .447, -.113), (.140, .583, -.095), (.166, .732, -.092), (.186, .850, -.142), (.214, .914, -.070), (.2275, .957, -.012)]
+    e2 = [(*polar(.336, D), -.048), (.177, .317, -.046), (.168, .352, -.023), (.176, .425, -.008), (.191, .568, -.001), (.207, .721, 0), (.222, .855, 0), (.226, .911, 0), (.234, .956, -.003)]
+    o2 = [(*polar(.366, D), -.142), (.196, .337, -.135), (.197, .371, -.122), (.200, .414, -.107), (.212, .562, -.092), (.226, .715, -.088), (.236, .838, -.142), (.232, .910, -.070), (.2355, .955, -.012)]
+    m0, m1 = (0, .240, -.137), (.030, .262, -.126)
+    half = []
+
+    def strip(a, b, kind):
+        for i in range(len(a) - 1):
+            half.append(([a[i], b[i], b[i + 1]], kind))
+            half.append(([a[i], b[i + 1], a[i + 1]], kind))
+
+    face = [(0, 0, -.13)] + e1 + e2[::-1]
+    for t in earclip([p[:2] for p in face]):
+        half.append(([face[i] for i in t], 'face'))
+    P, Q = e1, o1
+    for t in ((P[0], P[1], m0), (P[1], P[2], m1), (P[1], m1, m0), (P[2], P[3], m1), (P[3], P[4], Q[2]), (P[3], Q[2], m1), (P[4], P[5], Q[3]), (P[4], Q[3], Q[2]),
+              (P[5], P[6], Q[4]), (P[5], Q[4], Q[3]), (m0, m1, Q[1]), (m0, Q[1], Q[0]), (m1, Q[2], Q[1])):
+        half.append((t, 'hollow'))
+    strip(e1[6:], o1[4:], 'inner')
+    strip(e2, o2, 'outer')
+    for o, kind in ((o1[0:9:2], 'wall1'), (o2[0:5:2] + o2[5:7], 'wall2')):
+        strip(o, [(x, y, z - .07) for x, y, z in o], kind)
+
+    w = Wheel()
+    for s in range(5):
+        a, spot = 2 * D * s, polar(.62, D * (2 * s + 1))
+        for m in (1, -1):
+            middle = {1: polar(.62, a), 2: polar(.62, a + m * D)}
+            for tri, kind in half:
+                q, want = [rot((p[0] * m, *p[1:]), a) for p in tri], UP
+                if kind[:4] == 'wall':                        # towards the middle of its opening
+                    to = np.array(middle[int(kind[4])]) - np.mean(q, 0)[:2]
+                    want = (*(to / np.linalg.norm(to)), 0)
+                # the hollow is round across the pair's axis, the flanks meet the face at an edge
+                group = {'face': 0, 'hollow': 10 + s, 'inner': 20 + 2 * s + (m > 0), 'outer': 30 + (2 * s + (m > 0) + (m > 0)) // 2 % 5 * 2 + (m > 0)}.get(kind, 50 + 2 * s + (m > 0) + 20 * (kind == 'wall2'))
+                w.add(q, group, kind[:4] if kind[:4] == 'wall' else kind, want, [spot] * 3 if kind[:4] == 'wall' else None)
+    # the rim's own steps, in front view: a shelf, a steep step, the flat lip and its round edge
+    for k, (r0, z0, r1, z1, kind, n) in enumerate(((.845, -.183, .896, -.130, 'shelf', 30), (.896, -.130, .928, -.034, 'step', 30), (.928, -.034, .985, -.006, 'lip', 40), (.985, -.006, 1, -.024, 'edge', 40))):
+        for i in range(n):
+            b, c = 2 * pi * i / n, 2 * pi * (i + 1) / n
+            p0, p1, q0, q1 = (*polar(r0, b), z0), (*polar(r0, c), z0), (*polar(r1, b), z1), (*polar(r1, c), z1)
+            for t in ([p0, q0, q1], [p0, q1, p1]):
+                w.add(t, 210 + k, kind, UP)
+    w.barrel([(.846, -.183, .82), (.838, -.30, .80), (.825, -.88, .74)], pi * 6 / 180, 30)
+    w.cap(.128, -.100, .146, -.126, 'ring', 16)
+    w.finish('tenspoke')
+
+    p = Paint(lambda r, th: np.interp(r, [0, .70, .74, .84, 1], [12, 12, 24, 64, 90]) * (.85 + .25 * np.cos(th - .5)))
+    # every triangle in small pieces, between its corners' normals: lit from above, with a second light from the lower right and a gloss
+    base = {'shelf': .62, 'step': .46, 'lip': .72, 'edge': .9, 'outer': .62, 'inner': .62, 'hollow': .72, 'face': .74, 'ring': .30, 'cap': .1}
+    im = Image.fromarray(p.a.astype('uint8'))
+    d = ImageDraw.Draw(im)
+
+    def shade(kind, n):
+        n = n / np.linalg.norm(n)
+        if kind in ('face', 'lip'):                           # as flat as they are they stay one surface
+            return .80 + .22 * float(n[1] * .9 - n[0] * .45)
+        return .16 + .80 * light(n, -.35, .70, .55) + .22 * light(n, .6, -.5, .5) ** 3 + .55 * light(n, -.15, .45, .88) ** 14
+    steps = 5
+    for i in sorted((i for i, k in enumerate(w.kinds) if k in base), key=lambda i: list(base).index(w.kinds[i])):
+        q, n = np.array([p.pix(w.uv[j]) for j in w.t[i]]), w.n[w.t[i]]
+        at = lambda a, b: np.array([1 - (a + b) / steps, a / steps, b / steps])
+        for a in range(steps):
+            for b in range(steps - a):
+                for t in ((at(a, b), at(a + 1, b), at(a, b + 1)),) + (((at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)),) if a + b < steps - 1 else ()):
+                    d.polygon([tuple(v @ q) for v in t], fill=int(255 * min(1, base[w.kinds[i]] * shade(w.kinds[i], sum(t) @ n / 3))))
+    p.a = np.asarray(im).astype(float)
+    flat = lambda e: [q[:2] for q in e]
+    p.lines([([(x * m, y) for x, y in flat(e)], v, 4) for m in (1, -1) for e, v in ((e1, 240), (e2, 228))])
+    p.discs(.216, ((.060, 176), (.054, 26), (.040, 52), (.030, 6)))
+    # what the inside of the rim mirrors: its few large faces would glitter in a dark colour, so they all look at the dark floor. The picture has the true light
+    inside = {'barrel': .08, 'shelf': .25, 'step': .25, 'wall': .25}
+    for kind in inside:
+        t = np.unique([t for t, k in zip(w.t, w.kinds) if k == kind])
+        if len(t):
+            n = inside[kind] * w.n[t] + (1 - inside[kind]) * np.array([0, -.42, .91])
+            w.n[t] = n / np.linalg.norm(n, axis=1, keepdims=True)
+    return w, p.picture(2.4)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm), ('star', star)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm), ('star', star), ('tenspoke', ten_spoke)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)
