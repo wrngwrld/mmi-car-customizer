@@ -37,6 +37,16 @@ weiterhin `audi` (nur Diagnose), `pattern` (Ausrichtung und Bewegung) und
 `performance` (bisherige Ansicht mit simulierten Werten).
 Kein Autostart, keine Installation und kein Aufruf von `setUpdateRate`.
 
+## Temporäre Dateien auf dem MMI
+
+Das Protokoll auf der SD-Karte entsteht vor dem ersten `mkdir`. Der
+Arbeitsordner liegt unter `/ramdisk/a4-vc-probe`, damit Verzeichnisse und
+das Umbenennen der Phasendatei funktionieren. QNX hängt `/tmp` auf
+`/dev/shmem` ein. Dort liegt nur die einzelne ausführbare Testdatei
+`/tmp/a4-vc-renderer`. Der Launcher räumt nur seinen selbst angelegten
+Ordner und seine reservierte Programmdatei auf. Die Diagnose im Modus
+`audi` schreibt direkt auf die SD-Karte.
+
 ## Build und Prüfung
 
 ```sh

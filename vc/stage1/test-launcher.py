@@ -65,6 +65,38 @@ while True:
 '''
 
 
+def filesystem_stubs(path):
+    tools = path/"qnx-bin"
+    tools.mkdir()
+    scripts = {
+        "mkdir": """case $1 in
+    /tmp|/tmp/*|/dev/shmem|/dev/shmem/*)
+        echo "mkdir: Function not implemented" >&2; exit 1 ;;
+esac
+if [ "$SCENARIO" = "mkdir failure" ]; then
+    echo "mkdir: Permission denied" >&2; exit 1
+fi
+exec /bin/mkdir "$@"
+""",
+        "rmdir": """touch rmdir-called
+echo "rmdir: not available" >&2
+exit 127
+""",
+        "cp": """if [ "$SCENARIO" = "copy failure" ]; then
+    echo "partial executable" > "$2"
+    echo "cp: No space left on device" >&2
+    exit 1
+fi
+exec /bin/cp "$@"
+""",
+    }
+    for name, body in scripts.items():
+        tool = tools/name
+        tool.write_text("#!/bin/sh\n"+body)
+        tool.chmod(0o755)
+    return tools
+
+
 def executable(path, body):
     path.write_text(f"#!{sys.executable}\n"+body)
     path.chmod(0o755)
@@ -79,8 +111,17 @@ def run(case, context):
         # Exact checking of the real checksum belongs to the build/device check.
         # Inject a checksum command only through the temporary script copy.
         script = path/"mod/a4vc/run-probe.sh"
-        script.write_text(script.read_text().replace('sum=$(cksum < "$FIRMWARE")',
-                                                     "sum='3124452657 11112'"))
+        content = script.read_text().replace('sum=$(cksum < "$FIRMWARE")',
+                                             "sum='3124452657 11112'")
+        tools = filesystem_stubs(path)
+        # run-probe.sh sets its own search path, so inject the QNX stubs here.
+        script.write_text(content.replace("export PATH\n",
+                                         f'PATH="{tools}:$PATH"\nexport PATH\n',1))
+        if case == "existing directory":
+            (path/"run").mkdir()
+            (path/"run/marker").write_text("another run")
+        if case == "existing renderer":
+            (path/"a4-vc-renderer").write_text("another renderer")
         originals = {72:"33",74:"20 102 101 33",81:"99"}
         for k,v in originals.items():
             (path/f"ctx{k}").write_text(v)
@@ -88,9 +129,9 @@ def run(case, context):
         jar = path/"mnt/app/eso/hmi/lsd/jars/carplay_hook.jar"
         jar.parent.mkdir(parents=True)
         jar.touch()  # Package fixture includes LuKa's Jar and advertised windows.
-        env = dict(os.environ, A4_DMDT=str(path/"dmdt"), A4_VC_TMP=str(path/"run"),
+        env = dict(os.environ, A4_DMDT=str(path/"dmdt"), A4_VC_TMP="run", A4_VC_RENDERER="./a4-vc-renderer",
                    A4_VC_PHASE_SECONDS="1", SCENARIO=case)
-        proc = subprocess.Popen(["/bin/sh",path/"mod/command.sh"],env=env,stdout=subprocess.PIPE)
+        proc = subprocess.Popen(["/bin/sh",path/"mod/command.sh"],env=env,cwd=path,stdout=subprocess.PIPE)
         try:
             if case == "SIGTERM":
                 deadline=time.monotonic()+8
@@ -108,9 +149,17 @@ def run(case, context):
         for k,v in originals.items():
             assert (path/f"ctx{k}").read_text()==v, log
         commands = path/"commands"
-        if case in ("occupied","active CarPlay"):
+        early_failure = {
+            "occupied": ("window 96",),
+            "active CarPlay": ("Maps on Cluster",),
+            "existing directory": ("cannot create working directory", "File exists"),
+            "mkdir failure": ("cannot create working directory", "mkdir: Permission denied"),
+            "copy failure": ("cannot copy renderer", "cp: No space left on device"),
+            "existing renderer": ("renderer destination already exists",),
+        }
+        if case in early_failure:
             assert not commands.exists(),log
-            assert ("window 96" if case=="occupied" else "Maps on Cluster") in log
+            assert all(reason in log for reason in early_failure[case]), log
         else:
             changed=originals[context].split()
             changed.insert(-1,"96")
@@ -124,11 +173,21 @@ def run(case, context):
             assert (path/"active").read_text()==str(81 if case=="external switch" else context)
         if case=="photo failure":
             assert log.count("screenshot failed")==2,log
+        assert not (path/"rmdir-called").exists(),log
+        if case == "existing directory":
+            assert (path/"run/marker").read_text()=="another run"
+        else:
+            assert not (path/"run").exists(),log
+        if case == "existing renderer":
+            assert (path/"a4-vc-renderer").read_text()=="another renderer"
+        else:
+            assert not (path/"a4-vc-renderer").exists(),log
         assert jar.exists() and jar.stat().st_size==0
         print(f"PASS {context}: {case}",flush=True)
 
 
 for case, ctx in (("normal",72),("normal",74),("occupied",74),("active CarPlay",81),
                   ("dc failure",74),("crash",74),("photo failure",74),("SIGTERM",74),
-                  ("external switch",74)):
+                  ("external switch",74),("existing directory",74),("mkdir failure",74),
+                  ("copy failure",74),("existing renderer",74)):
     run(case,ctx)

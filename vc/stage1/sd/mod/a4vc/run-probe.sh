@@ -5,15 +5,20 @@ PATH=/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/
 export PATH
 D=$1
 CARD=$2
+log="$CARD/vc-probe-$$.txt"
+exec > "$log" 2>&1
+fail() { echo "STOP: $*"; exit 1; }
 MODE=$3
 DMDT=${A4_DMDT:-/eso/bin/apps/dmdt}
 [ -f "$DMDT" ] || DMDT=/mnt/app/eso/bin/apps/dmdt
 FIRMWARE=${A4_VC_FIRMWARE:-/eso/lib/libdisplayinit.so}
 export LD_LIBRARY_PATH=/eso/lib:/mnt/app/eso/lib:${LD_LIBRARY_PATH:-}
 export IPL_CONFIG_DIR=/etc/eso/production
-RUN=${A4_VC_TMP:-/tmp/a4-vc-probe}
-mkdir "$RUN" || { echo "VC probe already running or temporary directory unavailable"; exit 1; }
-log="$CARD/vc-probe-$$.txt"
+# QNX /tmp is /dev/shmem. Use it for the renderer file only.
+RUN=${A4_VC_TMP:-/ramdisk/a4-vc-probe}
+RENDERER=${A4_VC_RENDERER:-/tmp/a4-vc-renderer}
+own_run=0
+own_renderer=0
 ctx=
 planes=
 restore=0
@@ -72,16 +77,20 @@ finish() {
         kill -TERM "$probe" 2>/dev/null
         wait "$probe" 2>/dev/null
     fi
-    [ ! -f "$RUN/frames" ] || cat "$RUN/frames"
-    rm -f "$RUN"/gs "$RUN"/gd "$RUN"/gc "$RUN"/frames "$RUN"/renderer "$RUN"/phase "$RUN"/phase.new
-    rmdir "$RUN"
+    if [ "$own_renderer" = 1 ]; then
+        rm -f "$RENDERER" || { echo "FAILED: cannot remove renderer $RENDERER"; rc=1; }
+    fi
+    if [ "$own_run" = 1 ]; then
+        [ ! -f "$RUN/frames" ] || cat "$RUN/frames"
+        rm -rf "$RUN" || { echo "FAILED: cannot remove working directory $RUN"; rc=1; }
+    fi
     echo "Log: $log"
     exit "$rc"
 }
 trap finish EXIT
-trap 'exit 1' HUP INT TERM
-exec > "$log" 2>&1
-fail() { echo "STOP: $*"; exit 1; }
+trap 'fail "interrupted by signal"' HUP INT TERM
+mkdir "$RUN" || fail "cannot create working directory $RUN (already exists or unavailable)"
+own_run=1
 
 sum=$(cksum < "$FIRMWARE") || fail "cannot identify libdisplayinit"
 case $sum in '3124452657 11112') ;; *) fail "unexpected MU1329 library fingerprint: $sum" ;; esac
@@ -103,9 +112,14 @@ case $original in
     '74 20 102 101 33') ctx=74; planes='20 102 101 33' ;;
     *) fail "Audi-Karte im VC waehlen, CarPlay trennen, Maps on Cluster ausschalten: $original" ;;
 esac
-cp "$D/vc-probe" "$RUN/renderer"
-chmod 700 "$RUN/renderer"
-"$RUN/renderer" 96 "$MODE" "$RUN/phase" > "$RUN/frames" 2>&1 &
+# Reserve exclusively so failure during cp cannot overwrite another run's file.
+[ ! -e "$RENDERER" ] && [ ! -L "$RENDERER" ] ||
+    fail "renderer destination already exists: $RENDERER"
+(set -C; : > "$RENDERER") || fail "cannot reserve renderer file $RENDERER"
+own_renderer=1
+cp "$D/vc-probe" "$RENDERER" || fail "cannot copy renderer to $RENDERER"
+chmod 700 "$RENDERER" || fail "cannot make renderer executable: $RENDERER"
+"$RENDERER" 96 "$MODE" "$RUN/phase" > "$RUN/frames" 2>&1 &
 probe=$!
 for step in 1 2 3 4; do
     grep -q '^VC probe posted first frame$' "$RUN/frames" && break
@@ -119,8 +133,8 @@ kill -0 "$probe" 2>/dev/null || fail "renderer already stopped"
 
 run_phase() {
     phase=$1
-    printf '%s\n' "$phase" > "$RUN/phase.new"
-    mv -f "$RUN/phase.new" "$RUN/phase"
+    printf '%s\n' "$phase" > "$RUN/phase.new" || fail "cannot write Phase $phase marker"
+    mv -f "$RUN/phase.new" "$RUN/phase" || fail "cannot set Phase $phase marker"
     echo "Phase $phase"
     "$DMDT" gs || echo "Phase $phase: gs failed"
     {
