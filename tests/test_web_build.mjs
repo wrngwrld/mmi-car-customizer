@@ -22,7 +22,7 @@ import { menuPictures, PAGES } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { glassRoofOf } from '../web/js/glassroof.js';
 import { RIMS } from '../web/js/rims.js';
-import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
+import { CALIPER, camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -1086,6 +1086,40 @@ for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
     check(`${m.label}, ${w}: only they are red`, n >= 60 * (S / 2048) ** 2 && n <= 330 * (S / 2048) ** 2, n);
     check(`${m.label}, ${w}: none without`, bare.car.bytes?.length === base.car.bytes?.length && !atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).some((v) => v === undefined) && atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).length === S * S);
     if (w === last) { const made = await buildCarmenu(bytes, m, o, base); check(`${m.label}, ${w}: built with red calipers`, made.length === bytes.length && new CarFile(made, m).image('ATLAS').img.channels === 3); }
+  }
+}
+
+// The front calipers follow the bumper package, including the RS4's separate key. Check both sides in the actual 3D model.
+for (const m of Object.values(MODELS)) if (m.sport && part('calipers-' + m.id)) {
+  const file = root + 'files/CARMENU_' + m.id + '.orig.kzb';
+  if (!existsSync(file)) continue;
+  const bytes = new Uint8Array(readFileSync(file));
+  for (const w of Object.keys(OWN)) {
+    const brakes = (bumpers) => {
+      const o = optionsFor(m, { ...DEFAULTS, wheels: w, calipers: 'red', bumpers });
+      const base = baseCar(bytes, m, o, null, wheels), t = base.car.mesh('Tires'), S = base.atlas.width, out = {};
+      // Count distinct vertices: the fixed-size index buffer repeats its last index as padding.
+      for (const { mat, indices } of t.subs) if (mat === MAT.RIM) for (const i of new Set(indices)) {
+        const shade = base.atlas.data[Math.floor((1 - t.uvs[2 * i + 1]) * S) * S + Math.floor(t.uvs[2 * i] * S)];
+        if (shade < CALIPER) continue;
+        const [x, y, z] = t.positions.subarray(3 * i, 3 * i + 3);
+        const a = out[(x < 0 ? 'front' : 'rear') + Math.sign(z)] ||= { lo: 9, hi: -9, letters: 0 };
+        a.lo = Math.min(a.lo, y); a.hi = Math.max(a.hi, y);
+        if (shade === CALIPER + 10) a.letters++;
+      }
+      return { ...out, size: base.bytes.length };
+    };
+    const plain = brakes('a4'), high = (a) => a.hi - a.lo;
+    for (const kind of Object.keys(m.sport)) {
+      const now = brakes(kind), rs = kind === 'rs' || kind === 'rs4';
+      const matches = [-1, 1].every((side) => {
+        const f = now['front' + side], original = plain['front' + side], rear = now['rear' + side];
+        return f && original && rear && original.letters < f.letters && f.letters >= 20
+          && (rs ? high(f) > 1.1 * high(original) : high(f) === high(original))
+          && JSON.stringify(rear) === JSON.stringify(plain['rear' + side]);
+      });
+      check(m.id + ', ' + w + ': ' + m.sport[kind] + ' calipers on both sides', matches && now.size === bytes.length, JSON.stringify(now));
+    }
   }
 }
 

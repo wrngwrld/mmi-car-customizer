@@ -47,6 +47,24 @@ const S = [[[WL - 0.05, T1 - 0.095], [WL - 0.075, T1 - 0.03], [WL - 0.15, T1], .
 const R = [[[HALF, 0], [HALF, T1 - 0.07], [HALF + 0.025, T1 - 0.02], [HALF + 0.08, T1], ...arc(WL - 0.20, (T1 + 0.29) / 2, 0.13, (T1 - 0.29) / 2, 90, -90), [HALF, 0.29]], [[WL - 0.22, 0.29], [WL - 0.13, 0.26], [WL - 0.10, 0.19], [WL - 0.10, 0]]];
 const near = (x, y, line) => { let m = 9; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i], [c, d] = line[i + 1], u = c - a, v = d - b, k = clamp(((x - a) * u + (y - b) * v) / (u * u + v * v || 1)); m = Math.min(m, Math.hypot(x - a - k * u, y - b - k * v)); } return m; };
 const H = 0.078, SLANT = 0.33, WORDS = { S: [[S, 0.63]], RS: [[R, 0.62], [S, 1.63]] }, WIDE = { S: 1.58, RS: 2.58 };
+/** Mesh strips following the same slanted letter strokes as the Wheel picture. */
+export function caliperLetters(word) {
+  const faces = [];
+  for (const [lines, offset] of WORDS[word]) for (const stroke of lines) {
+    const line = stroke.filter((_, i) => i % 3 === 0 || i === stroke.length - 1);
+    for (let i = 1; i < line.length; i++) {
+      const [x0, y0] = line[i - 1], [x1, y1] = line[i];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      if (!length) continue;
+      const dx = (y1 - y0) * HALF / length, dy = (x1 - x0) * HALF / length;
+      faces.push([[x0 + dx, y0 - dy], [x1 + dx, y1 - dy], [x1 - dx, y1 + dy], [x0 - dx, y0 + dy]].map(([x, y]) => {
+        const height = clamp(y, 0, HL) + FROM - 0.5;
+        return [H * (x + offset - WIDE[word] / 2 + SLANT * height), H * height];
+      }));
+    }
+  }
+  return faces;
+}
 /** what of the logo is at x along the word, y above its middle: [light, red], 0..1. px: a pixel's size; red: 1 on red paint, where a thin light frame stands for the red field */
 function logo(word, x, y, px, red) {
   const v = y / H + 0.5, u = x / H + WIDE[word] / 2 - SLANT * (v - 0.5), p = (px / H) * 0.5, on = (d) => clamp(0.5 - d / (2 * p)), box = Math.max((-u) * 0.95, (u - 1.03) * 0.95, -v, v - 1), row = Math.max(FROM - v, v - FROM - HL); let light = 0, gap = 0;

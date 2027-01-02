@@ -215,8 +215,9 @@ const rimPaint = (opts) => (opts.rimColour === 'own' ? { colour: opts.rimOwn, de
 export const TWO_TONE = ['yspoke', 'rotor', 'blade', 'arm', 'star'];
 /** the brake calipers' colours */
 export const CALIPERS = { silver: { label: 'Silver', colour: '#9a9da1' }, grey: { label: 'Grey', colour: '#4a4d51' }, red: { label: 'Red', colour: '#a80b10' }, black: { label: 'Black', colour: '#0e0f10' }, blue: { label: 'Blue', colour: '#143a80' }, yellow: { label: 'Yellow', colour: '#b48a00' } };
+const brakeStyle = ({ bumpers }) => ({ s: 's', rs: 'rs', rs4: 'rs' }[bumpers] || '');
 /** what the design Wheel paints in their place: those of the S and RS models with those bumpers, else the A4's without a word */
-const brakeLook = (opts, there) => (there ? { word: { s: 'S', rs: 'RS', rs4: 'RS' }[opts.bumpers] || '', colour: hexToRgb(CALIPERS[opts.calipers].colour) } : null);
+const brakeLook = (opts, there) => (there ? { word: brakeStyle(opts).toUpperCase(), colour: hexToRgb(CALIPERS[opts.calipers].colour) } : null);
 export const hasCalipers = (opts) => !!OWN[opts.wheels] && !!CALIPERS[opts.calipers];
 /** the colours of the rims' texels, as paintTable; null: as they are */
 export function rimTable(opts, step = 1) {
@@ -541,7 +542,7 @@ export function baseCar(audis, model, opts, donor, own) {
   // donor: the A5's file, or a function that gives a car menu file by its car
   const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
-  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }, hasCalipers(opts)) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
+  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }, hasCalipers(opts) && (brakeStyle(opts) || true)) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
   const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };

@@ -1,3 +1,4 @@
+import { caliperLetters } from './caliper.js';
 // Other wheels in the 3D model, all in place: the file keeps its size.
 // swapWheels: the A5's (tyre and rim, from CARMENU_AU493.kzb of the same firmware) in the A4s. The A5's wheel has fewer vertices and
 //   triangles, so the rest is filled with copies of its last vertex and empty triangles. In the body texture it only uses the A4
@@ -172,10 +173,34 @@ export const CALIPER = 244;
 const SPOT = { r: 0.5, a: Math.PI / 5, px: 6 }, SHADE = { gap: 0, side: 1, bridge: 2, face: 3, edge: 4, sign: 5 }, spotAt = (front, z, px) => [front.x + Math.sin(SPOT.a) * SPOT.r * px * z, front.y - Math.cos(SPOT.a) * SPOT.r * px * z];
 /** which of the squares a texel is in, -1: none. dx, dy: from their middle, in pixels of the 2048 texture */
 export const square = (dx, dy) => { const c = Math.floor(dx / SPOT.px + 1.5), r = Math.floor(dy / SPOT.px + 1); return c < 0 || c > 2 || r < 0 || r > 1 ? -1 : 3 * r + c; };
+/** the RS front caliper: one large fixed piece with eight pistons, its plate nearly as long as the disc is wide, ears for the pads' pins, a bridge in the middle and the
+ *  letters RS. In mm from a model made from photos, [along it, from the hub], for one half; MM: how large one is, a little less than true, as the disc in Audi's model is smaller.
+ *  face, side: see caliper. Returns from which point on the lettering is */
+const MM = 1 / 278, MID = 0.05;
+function eight(face, side, top, low, points) {
+  const at = (pts) => pts.map(([x, y]) => [-y * MM, MID + x * MM]), both = (half) => [...half, ...half.map(([x, y]) => [-x, y]).reverse()].filter(([x, y], i, all) => !i || x !== all[i - 1][0] || y !== all[i - 1][1]), deep = top - 27 * MM;
+  const back = at(both([[-160, 116], [-150, 142], [-120, 168], [-90, 181], [-40, 189]])), plate = both([[-118, 106], [-118, 159], [-82, 167], [-56, 175], [-26, 182]]);
+  // behind: the body over the disc, bent away to the outside; its ends are hollow
+  const [lo, hi] = [at([[-118, 104], [118, 104]]), back]; face([...hi, lo[1], lo[0]], deep, SHADE.bridge, (x, y) => [-0.5, (y - MID) * 0.8]); side(hi, deep, low, SHADE.side, false);
+  for (const q of [1, -1]) face(at([[q * 149, 120], [q * 124, 113], [q * 124, 141]]), deep + 0.003, SHADE.gap);
+  // the bridge in the middle and the ears beside it
+  const block = at([[-19, 180], [-14, 206], [14, 206], [19, 180]]); face(block, top - 14 * MM, SHADE.bridge, () => [-0.3, 0]); side(block, top - 14 * MM, deep, SHADE.side, false); face(at([[-7, 191], [-7, 203], [7, 203], [7, 191]]), top - 12 * MM, SHADE.gap);
+  for (const q of [1, -1]) { face(at([[q * 72, 168], [q * 63, 190], [q * 56, 197], [q * 47, 190], [q * 40, 176]]), top - 19 * MM, SHADE.face, () => [-0.25, 0]); }
+  // the plate: in strips, as it is hollow towards the hub; a light edge along its outside
+  const foot = (x) => (Math.abs(x) >= 86 ? 106 : Math.abs(x) > 42 ? 130 : 122), head = plate.slice(1, -1), lean = (x, y) => [(x + 0.56) * 3, (y - MID) * 0.55];
+  const strips = [[-118, 159, -86, 166], [-86, 166, -56, 175], [-56, 175, -26, 182], [-26, 182, 26, 182], [26, 182, 56, 175], [56, 175, 86, 166], [86, 166, 118, 159]];
+  for (const [a, u, b, v] of strips) { const g = Math.max(foot(a * 0.999), foot(b * 0.999)), h = Math.abs(a + b) > 200 ? 106 : g === 106 ? 130 : g; face(at([[a, h], [a, u], [b, v], [b, h]]), top, SHADE.face, lean); face(at([[a, u - 2], [a, u + 1], [b, v + 1], [b, v - 2]]), top + 0.003, SHADE.edge, () => [-0.5, 0.2]); }
+  side(at(head), top, deep, SHADE.bridge, false); for (const q of [1, -1]) side(at([[q * 118, 159], [q * 118, 106], [q * 86, 106], [q * 86, 130]]), top, deep, SHADE.side, false);
+  for (const q of [1, -1]) face(at([[q * 113, 106], [q * 113, 84], [q * 91, 84], [q * 91, 106]]), top - 10 * MM, SHADE.face);
+  const from = points();
+  for (const strip of caliperLetters('RS')) face(strip.map(([x, y]) => [-154 * MM - y, MID + x]), top + 0.014, SHADE.sign);
+  return from;
+}
 /** one caliper, measured on photos of an S3: {p: [x, y, z] (rim radius 1, z = 0 at the lip), n, s (of SHADE), t}. Towards the lip lies the plate, outside of it the bridge over the disc; a gap,
- *  a bar beside it, and the carrier's two ends. ahead: of the front wheels, else the smaller one behind. disc: how deep the brake disc lies. sides: with the parts' sides */
-function caliper(ahead, disc, sides) {
-  const top = -Math.max(0.15, disc - 0.08), low = -(disc + 0.02), p = [], n = [], s = [], t = [], MID = 0.05;
+ *  a bar beside it, and the carrier's two ends. ahead: of the front wheels, else the smaller one behind. disc: how deep the brake disc lies. sides: with the parts' sides; style: true for plain, 's' or 'rs'. word: the first
+ *  point of its lettering, which is turned over on the car's other side */
+function caliper(ahead, disc, sides, style) {
+  const top = -Math.max(0.15, disc - 0.08), low = -(disc + 0.02), p = [], n = [], s = [], t = []; let word = Infinity;
   const at = ([x, y]) => (ahead ? [x, y] : [-0.53 + (x + 0.53) * 0.86, MID + (y - MID) * 0.64]);
   const face = (pts, h, shade, lean = () => [0, 0]) => {
     const from = p.length; for (const q of pts) { const [x, y] = at(q), [a, b0] = lean(...q), b = b0 - 0.2, l = Math.hypot(a, b, 1); p.push([x, y, typeof h === 'function' ? h(...q) : h]); n.push([a / l, b / l, 1 / l]); s.push(shade); }
@@ -189,33 +214,40 @@ function caliper(ahead, disc, sides) {
       t.push([from, from + 1, from + 2], [from, from + 2, from + 3]);
     }
   };
-  const ys = [0.29, 0.17, 0.05, -0.07, -0.19], outer = [-0.598, -0.645, -0.663, -0.645, -0.598].map((x, i) => [x, ys[i]]), edge = [-0.553, -0.590, -0.604, -0.590, -0.553].map((x, i) => [x, ys[i]]);
-  // the gap's dark ground, under all the rest
-  face([[-0.56, 0.36], [-0.34, 0.36], [-0.34, -0.26], [-0.56, -0.26]], top - 0.045, SHADE.gap);
-  // the bridge falls away to the outside
-  for (let i = 0; i < 4; i++) face([edge[i], outer[i], outer[i + 1], edge[i + 1]], (x) => (x < -0.6 && !edge.some(([q]) => q === x) ? top - 0.035 : outer.some(([q]) => q === x) ? top - 0.035 : top - 0.004), SHADE.bridge, () => [-0.9, 0]);
-  side(outer, top - 0.035, low, SHADE.side, false);
-  // the plate, a little round; a light edge along its outside
-  const plate = [...edge, [-0.475, -0.215], [-0.440, -0.150], [-0.434, 0.05], [-0.440, 0.250], [-0.475, 0.315]];
-  face(plate, (x) => top + 0.012 * Math.max(0, 1 - Math.abs((x + 0.51) / 0.09)), SHADE.face, (x, y) => [(x + 0.5) * 5, (y - MID) * 1.1]);
-  side(plate.slice(4), top, top - 0.045, SHADE.side, false);
-  for (let i = 0; i < 4; i++) face([edge[i], edge[i + 1], [edge[i + 1][0] + 0.010, edge[i + 1][1]], [edge[i][0] + 0.010, edge[i][1]]], top + 0.003, SHADE.edge, () => [-0.4, 0.2]);
-  face([[-0.548, 0.088], [-0.524, 0.088], [-0.524, 0.012], [-0.548, 0.012]], top + 0.016, SHADE.sign);
-  // the bar beside the gap, and the carrier's ends
-  const bar = [[-0.392, 0.35], [-0.318, 0.35], [-0.308, 0.05], [-0.318, -0.25], [-0.392, -0.25], [-0.384, 0.05]];
-  face(bar, top - 0.012, SHADE.face, (x) => [(x + 0.36) * 9, 0]); side(bar.slice(1, 4), top - 0.012, low, SHADE.side, false);
-  const end = [[-0.505, 0.375], [-0.540, 0.420], [-0.515, 0.480], [-0.410, 0.492], [-0.318, 0.425], [-0.306, 0.335], [-0.392, 0.335]];
-  for (const m of [1, -1]) {
-    const e = end.map(([x, y]) => [x, m > 0 ? y : 2 * MID - y]), mid = m > 0 ? 0.41 : 2 * MID - 0.41;
-    face(e, top - 0.006, SHADE.face, (x, y) => [(x + 0.42) * 4, (y - mid) * 6]); side(e, top - 0.006, low, SHADE.side);
-    face([[-0.455, mid + 0.022], [-0.415, mid + 0.022], [-0.415, mid - 0.022], [-0.455, mid - 0.022]], top - 0.002, SHADE.gap);       // the bolt
+  if (ahead && style === 'rs') word = eight(face, side, top, low, () => p.length);
+  else {
+    const ys = [0.29, 0.17, 0.05, -0.07, -0.19], outer = [-0.598, -0.645, -0.663, -0.645, -0.598].map((x, i) => [x, ys[i]]), edge = [-0.553, -0.590, -0.604, -0.590, -0.553].map((x, i) => [x, ys[i]]);
+    // the gap's dark ground, under all the rest
+    face([[-0.56, 0.36], [-0.34, 0.36], [-0.34, -0.26], [-0.56, -0.26]], top - 0.045, SHADE.gap);
+    // the bridge falls away to the outside
+    for (let i = 0; i < 4; i++) face([edge[i], outer[i], outer[i + 1], edge[i + 1]], (x) => (x < -0.6 && !edge.some(([q]) => q === x) ? top - 0.035 : outer.some(([q]) => q === x) ? top - 0.035 : top - 0.004), SHADE.bridge, () => [-0.9, 0]);
+    side(outer, top - 0.035, low, SHADE.side, false);
+    // the plate, a little round; a light edge along its outside
+    const plate = [...edge, [-0.475, -0.215], [-0.440, -0.150], [-0.434, 0.05], [-0.440, 0.250], [-0.475, 0.315]];
+    face(plate, (x) => top + 0.012 * Math.max(0, 1 - Math.abs((x + 0.51) / 0.09)), SHADE.face, (x, y) => [(x + 0.5) * 5, (y - MID) * 1.1]);
+    side(plate.slice(4), top, top - 0.045, SHADE.side, false);
+    for (let i = 0; i < 4; i++) face([edge[i], edge[i + 1], [edge[i + 1][0] + 0.010, edge[i + 1][1]], [edge[i][0] + 0.010, edge[i][1]]], top + 0.003, SHADE.edge, () => [-0.4, 0.2]);
+    if (ahead && style === 's') {
+      // Centre the slanted S on the smaller plate. Only the lettering turns over on the other side.
+      word = p.length;
+      for (const strip of caliperLetters('S')) face(strip.map(([x, y]) => [-0.52 - y, MID + x]), top + 0.016, SHADE.sign);
+    } else face([[-0.548, 0.088], [-0.524, 0.088], [-0.524, 0.012], [-0.548, 0.012]], top + 0.016, SHADE.sign);
+    // the bar beside the gap, and the carrier's ends
+    const bar = [[-0.392, 0.35], [-0.318, 0.35], [-0.308, 0.05], [-0.318, -0.25], [-0.392, -0.25], [-0.384, 0.05]];
+    face(bar, top - 0.012, SHADE.face, (x) => [(x + 0.36) * 9, 0]); side(bar.slice(1, 4), top - 0.012, low, SHADE.side, false);
+    const end = [[-0.505, 0.375], [-0.540, 0.420], [-0.515, 0.480], [-0.410, 0.492], [-0.318, 0.425], [-0.306, 0.335], [-0.392, 0.335]];
+    for (const m of [1, -1]) {
+      const e = end.map(([x, y]) => [x, m > 0 ? y : 2 * MID - y]), mid = m > 0 ? 0.41 : 2 * MID - 0.41;
+      face(e, top - 0.006, SHADE.face, (x, y) => [(x + 0.42) * 4, (y - mid) * 6]); side(e, top - 0.006, low, SHADE.side);
+      face([[-0.455, mid + 0.022], [-0.415, mid + 0.022], [-0.415, mid - 0.022], [-0.455, mid - 0.022]], top - 0.002, SHADE.gap);       // the bolt
+    }
   }
   // seen from outside all go round the same way as the rim's
   for (const v of t) {
     const [a, b, c] = v.map((i) => p[i]), u = b.map((q, i) => q - a[i]), w = c.map((q, i) => q - a[i]), g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
     const want = v.reduce((q, i) => q.map((x, j) => x + n[i][j]), [0, 0, 0]); if (g[0] * want[0] + g[1] * want[1] + g[2] * want[2] < 0) v.reverse();
   }
-  return { p, n, s, t };
+  return { p, n, s, t, word };
 }
 /** how deep the brake disc lies behind the rim's lip, in rim radii */
 function discDepth({ positions: p }, centre, tris, lip, R) {
@@ -228,7 +260,7 @@ function discDepth({ positions: p }, centre, tris, lip, R) {
 }
 
 /** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the car's rim, or Audi's rim of another car (key of
- *  RIMS; from: {bytes, model} of that car). set: data/wheels.json; brakes: with calipers, behind the own ones */
+ *  RIMS; from: {bytes, model} of that car). set: data/wheels.json; brakes: with calipers, behind the own ones; 's' and 'rs': with the matching front calipers */
 export function ownWheels(orig, model, set, key, from, brakes = false) {
   const out = Uint8Array.from(orig), dv = new DataView(out.buffer);
   const src = new CarFile(orig, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
@@ -262,13 +294,13 @@ export function ownWheels(orig, model, set, key, from, brakes = false) {
   }
   // the calipers, if there is room for them
   let used2 = nv; const depth = brakes && OWN[key] ? discDepth(m, centre, [...rim.indices, ...rubber.indices], lip, rimR) : 0;
-  const pair = depth ? [true, false].map((q) => [true, false].map((f) => caliper(f, depth, q))).find((c) => 2 * 3 * (c[0].t.length + c[1].t.length) + n + kept.length <= rimSub.cnt && Object.values(slots).every((ids) => ids.length >= nv + c[0].p.length)) : null;
+  const pair = depth ? [true, false].map((q) => [true, false].map((f) => caliper(f, depth, q, brakes))).find((c) => 2 * 3 * (c[0].t.length + c[1].t.length) + n + kept.length <= rimSub.cnt && Object.values(slots).every((ids) => ids.length >= nv + c[0].p.length)) : null;
   if (pair) {
     const ahead = Math.min(...Object.values(centre).map((c) => c[0])), [sx, sy] = spotAt(front, z, set.px);
     for (const [key, c] of Object.entries(centre)) {
       const side = key.endsWith('-1') ? -1 : 1, b = pair[c[0] === ahead || Math.abs(c[0] - ahead) < 0.5 ? 0 : 1], ids = slots[key];
-      b.p.forEach(([x, y, d], j) => [c[0] + x * rimR, c[1] + y * rimR, c[2] + side * (lip + d * rimR), b.n[j][0], b.n[j][1], side * b.n[j][2], (sx + ((b.s[j] % 3) - 1 + ((j % 3) - 1) * 0.12) * SPOT.px * z) / S, 1 - (sy + (Math.floor(b.s[j] / 3) - 0.5 + (((j >> 1) % 3) - 1) * 0.12) * SPOT.px * z) / S].forEach((v, a) => dv.setUint16(L.base + ids[nv + j] * st + 2 * a, toHalf(v), true)));
-      for (const t of b.t) for (const i of side < 0 ? [t[2], t[1], t[0]] : t) dv.setUint16(rimSub.off + 2 * n++, ids[nv + i], true);
+      b.p.forEach(([x, y, d], j) => [c[0] + x * rimR, c[1] + (side < 0 && j >= b.word ? 2 * MID - y : y) * rimR, c[2] + side * (lip + d * rimR), b.n[j][0], b.n[j][1], side * b.n[j][2], (sx + ((b.s[j] % 3) - 1 + ((j % 3) - 1) * 0.12) * SPOT.px * z) / S, 1 - (sy + (Math.floor(b.s[j] / 3) - 0.5 + (((j >> 1) % 3) - 1) * 0.12) * SPOT.px * z) / S].forEach((v, a) => dv.setUint16(L.base + ids[nv + j] * st + 2 * a, toHalf(v), true)));
+      for (const t of b.t) for (const i of side < 0 && t[0] < b.word ? [t[2], t[1], t[0]] : t) dv.setUint16(rimSub.off + 2 * n++, ids[nv + i], true);
     }
     used2 += pair[0].p.length;
   }
