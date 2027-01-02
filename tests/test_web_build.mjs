@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, hasCalipers, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { BUMPERS, bumperName } from '../web/js/bumpers.js';
 import { cleanBody } from '../web/js/clean.js';
@@ -797,6 +797,7 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     const more = ['Glas', 'Tires'].map((n) => was.meshLayout(n)), lo = Math.min(...more.map((l) => l.base)), hi = Math.max(...more.map((l) => l.base + l.nv * l.stride));      // RS4: windows and wheels move too
     const soft = wide ? ['Cubemap/minus_z.png', 'Cubemap/plus_y.png'].map((n) => was.image(n)) : [];           // the RS4 has softer reflections
     if (!full.blackOptic) soft.push(was.image('Overlays_AU491/zentralverriegelung.png'));      // without Audi's grille
+    if (wide && hasCalipers(full)) { const r = was.meshLayout('Tires').subs[was.mesh('Tires').subs.findIndex((x) => x.mat === MAT.RIM)]; soft.push({ off: r.off, length: 2 * r.cnt }); }      // the RS front calipers have triangles of their own
     for (const p of carPages(was)) if (p.covered) soft.push(...[...p.at, ...(p.rhd?.at || [])].map((off) => ({ off, length: 4 })));      // tyre pressure: further back
     let else_ = 0;
     for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base - (wide ? 4 : 0) && i < end) &&          // (the RS4's: its number of points too)

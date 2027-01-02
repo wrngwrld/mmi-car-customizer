@@ -3,7 +3,7 @@ name: MMICustomizer
 options: { createIntermediateGroups: true }
 packages: { ObdCore: { path: ../Core } }
 settings:
-  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.11", CURRENT_PROJECT_VERSION: "11", CODE_SIGN_STYLE: Automatic }
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.11", CURRENT_PROJECT_VERSION: "12", CODE_SIGN_STYLE: Automatic }
 targets:
   MMICustomizer:
     type: application
