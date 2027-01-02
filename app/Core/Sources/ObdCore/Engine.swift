@@ -145,6 +145,7 @@ import Observation
         var nm: Double?
         if let t = torqueBy { nm = try await word(t).map { Double(Self.signed($0)) / 10 } }
         else if let p = Elm.bytes(try await own("0162"), pid: 0x62, count: 1)?.first { nm = Double(p - 125) * most63 / 100 }
+        if let x = nm, x < -200 { nm = nil }                 // an A4 says -500 Nm while its engine is off: no torque, a mark for none
         if let nm, can.contains(0x0C), let b = Elm.bytes(try await own("010C"), pid: 0x0C, count: 2) { kw = nm * Reading.rpm.number(b) / 9549.3 } else { kw = nil }
         if let nm { raw[.torque] = Elm.hex(max(0, min(255, Int((nm / 5).rounded()) + 125))); set(.torque, nm); quiet = 0 }
         return true

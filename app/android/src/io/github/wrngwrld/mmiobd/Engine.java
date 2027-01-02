@@ -132,6 +132,7 @@ final class Engine {
         if (r == Reading.BOOST && boostBy != null) { Integer v = word(boostBy); if (v != null) synchronized (this) { double bar = v * boostTimes / 1000; raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) (bar * 100))))); set(r, bar); quiet = 0; } return true; }
         if (r != Reading.TORQUE) return false; Double nm = null;
         if (torqueBy != null) { Integer v = word(torqueBy); if (v != null) nm = (short) (int) v / 10.0; } else { int[] b = Elm.bytes(own("0162"), 0x62, 1); if (b != null) nm = (b[0] - 125) * most63 / 100; }
+        if (nm != null && nm < -200) nm = null;              // an A4 says -500 Nm while its engine is off: no torque, a mark for none
         boolean turns; synchronized (this) { turns = can.contains(0x0C); } int[] n = nm != null && turns ? Elm.bytes(own("010C"), 0x0C, 2) : null;
         if (nm != null) synchronized (this) { kw = n == null ? null : Double.valueOf(nm * Reading.RPM.number(n) / 9549.3); raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) Math.round(nm / 5) + 125)))); set(r, nm); quiet = 0; } return true;
     }
