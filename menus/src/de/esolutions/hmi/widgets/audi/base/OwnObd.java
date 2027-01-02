@@ -32,7 +32,7 @@ public final class OwnObd {
         while (!wanted()) Thread.sleep(300L);
         try {
             InetAddress at = auto ? called() : InetAddress.getByName(host); if (at == null) return; socket = new Socket(); socket.connect(new InetSocketAddress(at, port), 3000); socket.setTcpNoDelay(true); in = socket.getInputStream(); out = socket.getOutputStream();
-            state = NO_CAR; say("adapter " + ask("ATZ", 4000)); String[] set = { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }; for (int i = 0; i < set.length; i++) ask(set[i], 2000);
+            state = NO_CAR; say("adapter " + ask("ATZ", 4000)); app = auto && ask("ATMMI", 2000).startsWith("MMI"); String[] set = { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }; for (int i = 0; i < set.length; i++) ask(set[i], 2000);
             while (wanted()) if (car()) values(); else { state = NO_CAR; none(); Thread.sleep(PAUSE); }
         } catch (IOException e) { say("no adapter: " + e); state = NO_ADAPTER; }
         finally { none(); if (state == ON) state = NO_CAR; if (socket != null) try { socket.close(); } catch (IOException e) { } }
@@ -59,10 +59,16 @@ public final class OwnObd {
     /** boost (in bar over the air outside) and torque, for cars whose MMI does not hear of them. 87 goes further than 0B, which ends at 2.55 bar */
     private boolean ofCar(int what) throws IOException {
         if (what == OwnGauges.BOOST) { int p = can[0x87] ? 0x87 : 0x0B; int[] b = bytes(ask("01" + hex(p), 3000), p, p == 0x87 ? 5 : 1); if (b != null) OwnGauges.told(what, (p == 0x87 ? (b[1] * 256 + b[2]) / 32f : b[0]) / 100f - 1f); return b != null; }
+        if (app) { String a = ask("ATMMIT", 3000); float nm = part(a, 'T', 10f); if (nm != nm) return false; OwnGauges.told(what, nm, part(a, 'P', 10f)); return true; }
         if (most <= 0) { int[] b = bytes(ask("0163", 3000), 0x63, 2); if (b == null) return false; most = b[0] * 256 + b[1]; }
         int[] b = bytes(ask("0162", 3000), 0x62, 1); if (b != null) OwnGauges.told(what, (b[0] - 125) * most / 100f); return b != null;
     }
     private int most;
+    /** the app, from v1.11 on, hands over what belongs together and was asked of the car in one go: ATMMIT the torque and its power (T Nm, P kW, in tenths), ATMMIF the fuel (F l/h in hundredths) and the speed (S km/h in tenths). A real adapter is never asked that, an older app says ? */
+    private boolean app;
+    private static float part(String a, char c, float by) {
+        if (a.startsWith("MMI")) for (StringTokenizer t = new StringTokenizer(a.substring(3), ","); t.hasMoreTokens();) { String s = t.nextToken(); if (s.length() > 1 && s.charAt(0) == c) try { return Integer.parseInt(s.substring(1)) / by; } catch (NumberFormatException e) { } } return Float.NaN;
+    }
     /** the ignition each time, of the slow ones one after the other */
     private void values() throws IOException, InterruptedException {
         int quiet = 0; state = ON; most = 0; air = can[0x77] && !can[PID[TIMING]];
@@ -71,6 +77,7 @@ public final class OwnObd {
             if (can[PID[TIMING]]) { asked = true; told = one(TIMING); }
             int w = OF_CAR[turn % 2]; if (OwnGauges.wanted(w) && (w == OwnGauges.BOOST ? can[0x0B] || can[0x87] : can[0x62] && can[0x63])) { asked = true; told |= ofCar(w); }
             if (air && turn % 8 == 7) { asked = true; int[] b = bytes(ask("0177", 3000), 0x77, 3); if (b != null) { told = true; OwnGauges.told(OwnGauges.CHARGE_AIR, b[(b[0] & 2) != 0 ? 2 : 1] - 40f); } }
+            if (app && turn % 4 == 1 && OwnGauges.thirsty()) { String a = ask("ATMMIF", 3000); OwnGauges.fuel(part(a, 'F', 100f), part(a, 'S', 10f)); }
             if (slow == 3) { String v = ask("ATRV", 2000); float x = Float.NaN; try { x = Float.parseFloat(v.endsWith("V") ? v.substring(0, v.length() - 1) : v); } catch (NumberFormatException e) { } OwnGauges.told(OwnGauges.VOLTS, x); }
             else if (can[PID[slow]]) { asked = true; told |= one(slow); }
             if (told) quiet = 0; else if (asked && ++quiet >= 6) { say("the car is silent"); return; }

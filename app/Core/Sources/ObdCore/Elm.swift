@@ -21,7 +21,7 @@ public enum Elm {
     static func hex(_ i: Int) -> String { String(format: "%02X", i) }
     /// Only questions get through to the car: standard values (service 01) and what sets the adapter itself up. Nothing that clears, codes or writes
     public static func allowed(_ s: String) -> Bool {
-        if ["ATZ", "ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0", "ATDPN", "ATRV", "ATSH7E0", "ATSH7DF"].contains(s) { return true }
+        if ["ATZ", "ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0", "ATDPN", "ATRV", "ATSH7E0", "ATSH7DF", "ATMMI", "ATMMIT", "ATMMIF"].contains(s) { return true }
         return s.count == 4 && s.hasPrefix("01") && s.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
     /// without spaces and without a repeated question, lines parted by \r

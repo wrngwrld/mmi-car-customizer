@@ -20,8 +20,10 @@ public final class OwnGauges {
     private OwnGauges() { }
     /** when it came: the adapter's values do not stay on the screen once they are old */
     private static final long[] heard = new long[VALUES];
-    static synchronized void told(int i, float x) {
-        if (i < INTAKE) { if (own[i]) return; if (x == x) { lent[i] = true; if (i == BOOST) boost = true; if (i == TORQUE) told(POWER, x * value[RPM] / 9549.3f); } else if (!lent[i]) return; }
+    static void told(int i, float x) { told(i, x, Float.NaN); }
+    /** kw: the power that goes with a torque, if the adapter knows the engine speed of the same moment. The MMI's own is newer than a torque that came over the phone: while the engine speeds up that made too much of it (250 hp in an A4 with 190) */
+    static synchronized void told(int i, float x, float kw) {
+        if (i < INTAKE) { if (own[i]) return; if (x == x) { lent[i] = true; if (i == BOOST) boost = true; if (i == TORQUE) told(POWER, Math.max(0f, kw == kw ? kw : x * value[RPM] / 9549.3f)); } else if (!lent[i]) return; }
         value[i] = x; heard[i] = System.currentTimeMillis(); if (x == x && !(x <= most[i])) most[i] = x;
     }
     /** Boost, power and torque come from the car itself (own) or, where it does not tell them, from the adapter (lent). What the car tells counts */
@@ -31,7 +33,7 @@ public final class OwnGauges {
     public static synchronized boolean weak() { return lent[BOOST] && !own[BOOST] && !own[TORQUE] && !lent[TORQUE]; }
     /** what of the car itself is 0 all the time leaves the adapter's value alone */
     private static void car(int i, float x, boolean tells) { if (tells) own[i] = true; if (own[i] || !lent[i]) set(i, x); }
-    private static float fresh(int i) { return i != RPM && i < USE && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
+    private static float fresh(int i) { return i != RPM && (i < USE || i == USE && guess) && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
 
     /** from now on the values are wanted */
     public static void open() { OwnLights.gauges(); }
@@ -111,8 +113,17 @@ public final class OwnGauges {
     public static synchronized String unit(int i) { int u = unit[i]; return i == RANGE ? u == MILES ? "mi" : "km" : u == KM_L ? "km/l" : u == PER_HOUR ? "l/h" : u == MPG_UK || u == MPG_US ? "mpg" : "l/100"; }
     /** the end of its bar */
     public static synchronized float end(int i) { int u = unit[i]; return u == KM_L ? 30f : u == PER_HOUR ? 10f : u == MPG_UK || u == MPG_US ? 80f : 20f; }
+    /** What is used just now, worked out by the app from what the engine says: for cars whose instruments keep it to themselves (an A4). In the unit of the average, by the hour while the car stands */
+    private static boolean guess, tells; private static float flow = Float.NaN;
+    public static synchronized boolean guessed() { return guess; } static synchronized boolean thirsty() { return trip && !tells; }
+    static synchronized void fuel(float perHour, float kmh) {
+        if (!thirsty() || perHour != perHour) return; flow = flow == flow ? flow + (perHour - flow) * .4f : perHour; int a = unit[AVERAGE], u = kmh < 5f ? PER_HOUR : a == PER_HOUR ? PER_100 : a; float l = Math.max(.05f, flow);
+        float x = u == PER_HOUR ? flow : u == KM_L ? kmh / l : u == MPG_US ? kmh * .621371f / (l * .264172f) : u == MPG_UK ? kmh * .621371f / (l * .219969f) : flow / kmh * 100f; x = Math.min(99f, x);
+        if (unit[USE] != u || !(x <= most[USE])) most[USE] = x; unit[USE] = u; value[USE] = x; heard[USE] = System.currentTimeMillis(); guess = true;
+    }
     static synchronized void trip(int i, int state, float x, int u) {
         boolean ok = state == 1 && x >= 0f && x < 5000f && (i == RANGE ? u == KM || u == MILES : u >= PER_100 && u <= MPG_US); int k = i - USE, now = state * 100 + u; if (was[k] != now) { was[k] = now; OwnLights.engine("engine " + (i == USE ? "use" : i == AVERAGE ? "average" : "range") + " state " + state + " unit " + u + " " + text(x)); }
+        if (i == USE) { if (ok) { tells = true; guess = false; } else if (guess) return; }
         value[i] = ok ? x : Float.NaN; if (ok && i != RANGE && u != PER_HOUR) us = u == MPG_US; if (ok) { trip = true; if (unit[i] != u || !(x <= most[i])) most[i] = x; unit[i] = u; }
     }
 

@@ -31,7 +31,7 @@ import Observation
     public func begin(_ l: ElmLink) { end(); link = l; note("adapter connected"); work = Task { [weak self] in while !Task.isCancelled { guard let self else { return }; await self.turn() } } }
     public func end() { work?.cancel(); work = nil; if link != nil { note("adapter gone") }; link = nil; ready = false; car = .unknown; forget() }
     public func forgetMost() { most = values }
-    private func forget() { values = [:]; heard = [:]; raw = [:] }
+    private func forget() { values = [:]; heard = [:]; raw = [:]; kw = nil }
 
     public func record() { guard tape == nil else { return }; let t = Recording(); tape = t; records = t.began; note("recording") }
     /// ends it; nil: none runs
@@ -46,6 +46,10 @@ import Observation
         switch q {
         case "ATZ", "ATI": return "ELM327 v1.5\r"
         case "ATDPN": return "A6\r"
+        // not for an adapter: what belongs together, asked of the car in one go, for the own menus from v1.11 on (OwnObd.java)
+        case "ATMMI": return "MMI1\r"
+        case "ATMMIT": wanted[0x62] = Date(); old(); guard let nm = values[.torque] else { return "NO DATA\r" }; return "MMIT\(Int((nm * 10).rounded()))" + (kw.map { ",P\(Int(($0 * 10).rounded()))" } ?? "") + "\r"
+        case "ATMMIF": wanted[Self.fuel] = Date(); old(); guard let l = flow(), let v = values[.speed] else { return "NO DATA\r" }; return "MMIF\(Int((l * 100).rounded())),S\(Int((v * 10).rounded()))\r"
         case "ATRV": return values[.voltage].map { String(format: "%.1fV\r", $0) } ?? "?\r"
         default: if q.hasPrefix("AT") { return "OK\r" }
         }
@@ -63,6 +67,13 @@ import Observation
         return Reading.allCases.first { $0.pid == p && !$0.recorded }.flatMap { raw[$0] }.map { "41" + Elm.hex(p) + $0 + "\r" } ?? "NO DATA\r"
     }
 
+    /// The power in kW that belongs to the last torque: no car tells it, so the engine speed is asked for right after the torque
+    @ObservationIgnored private var kw: Double?
+    private static let fuel = -2
+    private var diesel: Bool { can.contains(0x77) && !can.contains(0x0E) }
+    /// Litres an hour, an estimate for cars that do not tell it. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
+    /// A petrol engine: out of its air, 14.3 g for a gram of fuel, 745 g a litre
+    private func flow() -> Double? { diesel ? kw.map { max(0, $0) / 4.28 } : values[.air].map { $0 * 3600 / (14.3 * 745) } }
     private func turn() async {
         old()
         do { if ready { silentSince = nil; try await ask() } else if try await rest() { return } else { try await setUp() } }
@@ -134,6 +145,7 @@ import Observation
         var nm: Double?
         if let t = torqueBy { nm = try await word(t).map { Double(Self.signed($0)) / 10 } }
         else if let p = Elm.bytes(try await own("0162"), pid: 0x62, count: 1)?.first { nm = Double(p - 125) * most63 / 100 }
+        if let nm, can.contains(0x0C), let b = Elm.bytes(try await own("010C"), pid: 0x0C, count: 2) { kw = nm * Reading.rpm.number(b) / 9549.3 } else { kw = nil }
         if let nm { raw[.torque] = Elm.hex(max(0, min(255, Int((nm / 5).rounded()) + 125))); set(.torque, nm); quiet = 0 }
         return true
     }
@@ -145,8 +157,9 @@ import Observation
     private func ask() async throws {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         func asks(_ p: Int) -> Bool { Date().timeIntervalSince(wanted[p] ?? .distantPast) < 10 }
-        let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && asks(0x62)) }
-        let all = Reading.allCases.filter { !$0.recorded && !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
+        let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && (asks(0x62) || asks(Self.fuel) && diesel)) }
+        let thirsty = mmi && asks(Self.fuel)
+        let all = Reading.allCases.filter { (!$0.recorded || thirsty && ($0 == .speed || $0 == .air && !diesel)) && !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
         var r = !fast.isEmpty && round % 2 == 0 ? fast[round / 2 % fast.count] : all[round / (fast.isEmpty ? 1 : 2) % all.count]
         if tape != nil {                                     // while a recording runs, three of four questions are for what makes the power, whoever else knows it
             let power: Set<Reading> = [.rpm, .torque, .boost, .air, .fill], has = Reading.allCases.filter { $0.pid.map(can.contains) ?? true }, first = has.filter { power.contains($0) && !($0 == .fill && can.contains(0x10)) }, rest = has.filter { !power.contains($0) }
@@ -167,7 +180,7 @@ import Observation
     }
     private func set(_ r: Reading, _ v: Double) { values[r] = v; heard[r] = Date(); most[r] = max(most[r] ?? v, v); if let t = tape, Date().timeIntervalSince(t.began) <= Recording.most { tape?.add(r, values) } }
     /// nothing old stays on the screen
-    private func old() { for (r, t) in heard where Date().timeIntervalSince(t) > (tape != nil && dash && r == .oil ? Self.seldom + 6 : 6) { heard[r] = nil; values[r] = nil; raw[r] = nil } }
+    private func old() { for (r, t) in heard where Date().timeIntervalSince(t) > (tape != nil && dash && r == .oil ? Self.seldom + 6 : 6) { heard[r] = nil; values[r] = nil; raw[r] = nil; if r == .torque { kw = nil } } }
 
     public var report: String { "MMI OBD\ncan: " + can.sorted().map(Elm.hex).joined(separator: " ") + "\n" + Reading.allCases.map { "\($0): \(values[$0].map { String(format: "%.2f", $0) } ?? "-"), max \(most[$0].map { String(format: "%.2f", $0) } ?? "-")" }.joined(separator: "\n") + "\n\n" + log.joined(separator: "\n") + "\n" }
 }

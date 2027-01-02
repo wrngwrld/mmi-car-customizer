@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 final class Elm {
-    private static final Set<String> SETUP = new HashSet<>(Arrays.asList("ATZ", "ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0", "ATDPN", "ATRV", "ATSH7E0", "ATSH7DF"));
+    private static final Set<String> SETUP = new HashSet<>(Arrays.asList("ATZ", "ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0", "ATDPN", "ATRV", "ATSH7E0", "ATSH7DF", "ATMMI", "ATMMIT", "ATMMIF"));
     static String hex(int i) { return String.format(Locale.ROOT, "%02X", i); }
     /** Only questions get through to the car: standard values (service 01) and what sets the adapter itself up. Nothing that clears, codes or writes */
     static boolean allowed(String s) { return SETUP.contains(s) || s.matches("01[0-9A-Fa-f]{2}"); }

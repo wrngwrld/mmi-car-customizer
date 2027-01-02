@@ -27,11 +27,11 @@ final class Engine {
     synchronized void end() { if (work != null) work.interrupt(); work = null; if (link != null) note("adapter gone"); link = null; ready = false; silentSince = -1; car = Car.UNKNOWN; forget(); }
     private synchronized boolean mine() { return work == Thread.currentThread(); }
     synchronized void forgetMost() { most.clear(); most.putAll(values); }
-    private void forget() { values.clear(); heard.clear(); raw.clear(); }
+    private void forget() { values.clear(); heard.clear(); raw.clear(); kw = null; }
     /** is the app on the screen? If not, a parked car is left in peace: see rest() */
     void front(boolean f) { front = f; }
     synchronized void mmi(boolean there) { if (there == mmi) return; mmi = there; note(there ? "MMI connected" : "MMI gone"); }
-    synchronized Now look() { old(); Now n = new Now(); n.car = car; n.mmi = mmi; n.can = can.size(); n.records = tape == null ? -1 : now() - tapeStart; n.diesel = can.contains(0x77) && !can.contains(0x0E); n.torque = can.contains(0x62); n.values.putAll(values); n.most.putAll(most); return n; }
+    synchronized Now look() { old(); Now n = new Now(); n.car = car; n.mmi = mmi; n.can = can.size(); n.records = tape == null ? -1 : now() - tapeStart; n.diesel = diesel(); n.torque = can.contains(0x62); n.values.putAll(values); n.most.putAll(most); return n; }
 
     private Recording tape; private long tapeStart;
     synchronized void record() { if (tape != null) return; tape = new Recording(); tapeStart = now(); note("recording"); }
@@ -43,6 +43,10 @@ final class Engine {
         if (!Elm.allowed(q)) { note("refused: " + q.substring(0, Math.min(20, q.length()))); return "?\r"; }
         synchronized (this) {
             if (link == null) throw new Link.Gone();
+            // not for an adapter: what belongs together, asked of the car in one go, for the own menus from v1.11 on (OwnObd.java)
+            if (q.equals("ATMMI")) return "MMI1\r";
+            if (q.equals("ATMMIT")) { wanted.put(0x62, now()); old(); Double nm = values.get(Reading.TORQUE); return nm == null ? "NO DATA\r" : "MMIT" + Math.round(nm * 10) + (kw == null ? "" : ",P" + Math.round(kw * 10)) + "\r"; }
+            if (q.equals("ATMMIF")) { wanted.put(FUEL, now()); old(); Double l = flow(), v = values.get(Reading.SPEED); return l == null || v == null ? "NO DATA\r" : "MMIF" + Math.round(l * 100) + ",S" + Math.round(v * 10) + "\r"; }
             switch (q) { case "ATZ": case "ATI": return "ELM327 v1.5\r"; case "ATDPN": return "A6\r"; case "ATRV": { Double v = values.get(Reading.VOLTAGE); return v == null ? "?\r" : String.format(Locale.ROOT, "%.1fV\r", v); } default: if (q.startsWith("AT")) return "OK\r"; }
         }
         int p = Integer.parseInt(q.substring(2), 16); synchronized (this) { wanted.put(p, now()); }
@@ -59,6 +63,12 @@ final class Engine {
         }
     }
 
+    /** The power in kW that belongs to the last torque: no car tells it, so the engine speed is asked for right after the torque */
+    private Double kw; private static final int FUEL = -2;
+    private boolean diesel() { return can.contains(0x77) && !can.contains(0x0E); }
+    /** Litres an hour, an estimate for cars that do not tell it. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
+     *  A petrol engine: out of its air, 14.3 g for a gram of fuel, 745 g a litre */
+    private Double flow() { if (diesel()) return kw == null ? null : Double.valueOf(Math.max(0, kw) / 4.28); Double a = values.get(Reading.AIR); return a == null ? null : Double.valueOf(a * 3600 / (14.3 * 745)); }
     private void turn() throws InterruptedException {
         boolean r; synchronized (this) { old(); r = ready; }
         try { if (r) { silentSince = -1; ask(); } else if (!rest()) setUp(); }
@@ -122,7 +132,8 @@ final class Engine {
         if (r == Reading.BOOST && boostBy != null) { Integer v = word(boostBy); if (v != null) synchronized (this) { double bar = v * boostTimes / 1000; raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) (bar * 100))))); set(r, bar); quiet = 0; } return true; }
         if (r != Reading.TORQUE) return false; Double nm = null;
         if (torqueBy != null) { Integer v = word(torqueBy); if (v != null) nm = (short) (int) v / 10.0; } else { int[] b = Elm.bytes(own("0162"), 0x62, 1); if (b != null) nm = (b[0] - 125) * most63 / 100; }
-        if (nm != null) synchronized (this) { raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) Math.round(nm / 5) + 125)))); set(r, nm); quiet = 0; } return true;
+        boolean turns; synchronized (this) { turns = can.contains(0x0C); } int[] n = nm != null && turns ? Elm.bytes(own("010C"), 0x0C, 2) : null;
+        if (nm != null) synchronized (this) { kw = n == null ? null : Double.valueOf(nm * Reading.RPM.number(n) / 9549.3); raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) Math.round(nm / 5) + 125)))); set(r, nm); quiet = 0; } return true;
     }
     private static final java.util.EnumSet<Reading> POWER = java.util.EnumSet.of(Reading.RPM, Reading.TORQUE, Reading.BOOST, Reading.AIR, Reading.FILL);
     /** the oil from the instruments takes five questions and is slow to change: a recording does not stop for it that often */
@@ -136,8 +147,9 @@ final class Engine {
                 Reading[] first = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && POWER.contains(x) && !(x == Reading.FILL && can.contains(Reading.AIR.pid))).toArray(Reading[]::new), rest = Arrays.stream(Reading.values()).filter(x -> !POWER.contains(x) && (x.pid < 0 || can.contains(x.pid))).toArray(Reading[]::new);
                 round++; r = first.length > 0 && round % 4 != 0 ? first[(round - round / 4) % first.length] : rest[round / (first.length > 0 ? 4 : 1) % rest.length];
             } else {
-            Reading[] fast = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && (x == Reading.TIMING || mmi && (x == Reading.BOOST && (asks(0x0B) || asks(0x87)) || x == Reading.TORQUE && asks(0x62)))).toArray(Reading[]::new);
-            Reading[] all = Arrays.stream(Reading.values()).filter(x -> !x.recorded() && !Arrays.asList(fast).contains(x) && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM || x == Reading.TORQUE))).toArray(Reading[]::new);
+            Reading[] fast = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && (x == Reading.TIMING || mmi && (x == Reading.BOOST && (asks(0x0B) || asks(0x87)) || x == Reading.TORQUE && (asks(0x62) || asks(FUEL) && diesel())))).toArray(Reading[]::new);
+            boolean thirsty = mmi && asks(FUEL);
+            Reading[] all = Arrays.stream(Reading.values()).filter(x -> (!x.recorded() || thirsty && (x == Reading.SPEED || x == Reading.AIR && !diesel())) && !Arrays.asList(fast).contains(x) && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM || x == Reading.TORQUE))).toArray(Reading[]::new);
             round++; r = fast.length > 0 && round % 2 == 0 ? fast[round / 2 % fast.length] : all[round / (fast.length > 0 ? 2 : 1) % all.length]; } }
         if (r == Reading.OIL && dash) { if (now() - asked > (tapes ? SELDOM : 3000L)) instruments(); return; }
         if (special(r)) { Thread.sleep(30); return; }
@@ -154,7 +166,7 @@ final class Engine {
     }
     private void set(Reading r, double v) { values.put(r, v); heard.put(r, now()); Double m = most.get(r); most.put(r, m == null ? v : Math.max(m, v)); if (tape != null && now() - tapeStart <= Recording.MOST) tape.add(now() - tapeStart, r, values); }
     /** nothing old stays on the screen */
-    private void old() { long t = now(); heard.entrySet().removeIf(e -> { if (t - e.getValue() <= (tape != null && dash && e.getKey() == Reading.OIL ? SELDOM + 6000L : 6000L)) return false; values.remove(e.getKey()); raw.remove(e.getKey()); return true; }); }
+    private void old() { long t = now(); heard.entrySet().removeIf(e -> { if (t - e.getValue() <= (tape != null && dash && e.getKey() == Reading.OIL ? SELDOM + 6000L : 6000L)) return false; values.remove(e.getKey()); raw.remove(e.getKey()); if (e.getKey() == Reading.TORQUE) kw = null; return true; }); }
     private String list() { StringBuilder s = new StringBuilder(); for (int i : can) s.append(s.length() > 0 ? " " : "").append(Elm.hex(i)); return s.toString(); }
     synchronized String report() {
         StringBuilder s = new StringBuilder("MMI OBD\ncan: ").append(list()).append('\n');

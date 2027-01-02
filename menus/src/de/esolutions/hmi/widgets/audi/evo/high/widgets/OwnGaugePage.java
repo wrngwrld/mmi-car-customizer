@@ -71,9 +71,9 @@ final class OwnGaugePage {
     }
     /** a value in a column: its name, the number, a bar and the highest so far. full: the bar's end, 0: no bar, -1: as the ring's */
     private final class Value implements Part {
-        private final int what, side, places; private final float times, full, x, y, run; private final Number number; private IWrappedNode3DImage bar; private final Words most; private final Sheet s; private float drawn = -1f;
+        private final int what, side, places; private final float times, full, x, y, run; private final Number number; private IWrappedNode3DImage bar; private final Words most, name; private final Sheet s; private float drawn = -1f;
         Value(Sheet s, int what, String name, String unit, float times, int places, float full, float x, float y, int side, boolean top) {
-            this.s = s; this.what = what; this.side = side; this.times = times; this.places = places; this.full = full; run = side < 0 ? Math.min(COLUMN, WIDE - x - 26f) : COLUMN; this.x = side < 0 ? x : x - run; this.y = y; new Words(s.in, x, y, 18, side, GREY, name); number = new Number(s.in, x, y + 46f, 46, side, places, unit);
+            this.s = s; this.what = what; this.side = side; this.times = times; this.places = places; this.full = full; run = side < 0 ? Math.min(COLUMN, WIDE - x - 26f) : COLUMN; this.x = side < 0 ? x : x - run; this.y = y; this.name = new Words(s.in, x, y, 18, side, GREY, name); number = new Number(s.in, x, y + 46f, 46, side, places, unit);
             if (full != 0f) later(this, 1);
             most = top ? new Words(s.in, x, y + 84f, 17, side, GREY, " ") : null; this.unit = unit;
         }
@@ -246,7 +246,7 @@ final class OwnGaugePage {
             ring = new Ring(this, WIDE / 2f, below(205f), less(172f), OwnGauges.RANGE, 1f, 0, word("Reichweite", "Range"), OwnGauges.unit(OwnGauges.RANGE)); use = new Value(this, OwnGauges.USE, word("Verbrauch", "Consumption"), OwnGauges.unit(OwnGauges.USE), 1f, 1, -1f, LEFT, 52f, -1, false); mean = new Value(this, OwnGauges.AVERAGE, word("Durchschnitt", "Average"), OwnGauges.unit(OwnGauges.AVERAGE), 1f, 1, -1f, LEFT, 212f, -1, false);
             if (OwnObd.there()) v = new Value[] { use, mean, new Value(this, OwnGauges.ENGINE_OIL, word("Motor\u00f6l", "Engine oil"), "\u00b0C", 1f, 0, 150f, RIGHT, 52f, 1, true), gearbox(this, RIGHT, 212f, 130f) }; else { v = new Value[] { use, mean, gearbox(this, RIGHT, 52f, 130f) }; gear = new Gear(this, RIGHT, 212f, 1); }
         }
-        boolean draw(float ease, float dt) { use.number.unit(OwnGauges.unit(OwnGauges.USE)); mean.number.unit(OwnGauges.unit(OwnGauges.AVERAGE)); boolean c = ring.draw(ring(OwnGauges.RANGE), ease); if (gear != null) c |= gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
+        boolean draw(float ease, float dt) { use.number.unit(OwnGauges.unit(OwnGauges.USE)); mean.number.unit(OwnGauges.unit(OwnGauges.AVERAGE)); boolean c = ring.draw(ring(OwnGauges.RANGE), ease) | use.name.set(OwnGauges.guessed() ? word("Verbrauch, errechnet", "Consumption, estimated") : word("Verbrauch", "Consumption")); if (gear != null) c |= gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
     }
     /** Lights along the upper edge of every page: more and more of them towards the speed to shift at, there all of them flash in blue. A few are made with each picture */
     private final class Shift {
