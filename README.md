@@ -21,7 +21,7 @@ driver's seat.
 
 > **Supported MIB2 High firmware**
 > - A4, A5, Q2, Q5 or Q7 — `MHI2Q_ER_AUG22_P5092_MU1329`
-> - A3, S3 or RS3 (8V) — `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US)
+> - A3, S3 or RS3 (8V) — `MHI2_ER_AU37x_P5089_MU1326` or `MHI2_ER_AU37x_P5153_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US)
 > - A3, S3 or RS3 (8V) on the development branch only — `MHI2_ER_AU37x_P4203_MU1168` (Europe)
 >
 > You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
@@ -79,7 +79,7 @@ does not say which headlights are on: there the low beams follow the MMI's night
 The development version supports `MHI2_ER_AU37x_P4203` (MU1168) on the three-door A3, sedan, Sportback and Cabriolet. The menus and Performance have been tried in the sedan emulator. A test in a real car is still pending.
 
 The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or in an A3, S3 or RS3, whose smaller screen they are laid out for,
-`MHI2_ER_AU37x_P4203` (MU1168), `MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in three real cars, an A4 Avant, an S3 Sportback and an S3 from the US; in the other cars only in Audi's own MMI software on a computer. Make
+`MHI2_ER_AU37x_P4203` (MU1168), `MHI2_ER_AU37x_P5089` or `MHI2_ER_AU37x_P5153` (both MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in four real cars, an A4 Avant, an S3 Sportback, an S3 from the US and an A3 sedan; in the other cars only in Audi's own MMI software on a computer. Make
 the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
@@ -167,7 +167,8 @@ intake air, coolant, oil, ignition timing and voltage, and boost, torque and pow
 | A4 allroad (B9) | 17 to 23 inch | 19 cm | built and checked on a computer |
 | A5 Sportback, Coupé, Cabriolet (F5) | 17 to 23 inch | 17 cm | built and checked on a computer |
 | **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, up to v1.10's test versions) |
-| A3 / S3 three-door, sedan, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
+| **A3 / S3 sedan** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an A3 with firmware P5153, with v1.10) |
+| A3 / S3 three-door, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
 | Q2 | 17 to 22 inch | 24 cm | built and checked on a computer |
 | Q5 (FY) | 18 to 24 inch | 25 cm | built and checked on a computer |
 | Q7 (4M) | 20 to 24 inch | 31 cm | built and checked on a computer |
@@ -176,14 +177,15 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 
 ![Audi drive select with each of the nine cars, every one in its own paint and rims](docs/img/cars-mmi.jpg)
 
-*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant and the S3 have been tried in a real car so far.*
+*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant, the S3 and the A3 sedan have been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
 screenshots from the Tools page, an update over the phone, and with v1.9's test versions the own menus, their list and the turning
 rim. An S3 Sportback with an Android phone, up to v1.10's test versions: installed
 over the phone, with the S3 model, the own menus and their list, the lamps, the turning rim, the Performance pages on a drive, the app and an OBD
-adapter. An S3 from the US: the own menus and the Performance pages. The other rims and the other cars have not been in a car yet.
+adapter. An S3 from the US: the own menus and the Performance pages. An A3 sedan with firmware P5153, with v1.10: installed
+over the phone, with the own menus and the Performance pages. The other rims and the other cars have not been in a car yet.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run
