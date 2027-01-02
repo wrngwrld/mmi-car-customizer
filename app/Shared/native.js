@@ -7,7 +7,7 @@
 
   // ---- the page's words in German; what is not here stays as it is
   const WORDS = { 'Main menu': 'Hauptmenü', 'Navigation compass': 'Navigation', 'Parking aid': 'Einparkhilfe', 'Trailer assist': 'Anhängerassistent', Black: 'Schwarz', 'Dark grey': 'Dunkelgrau', Silver: 'Silber', White: 'Weiß', 'Dark blue': 'Dunkelblau', Blue: 'Blau', Red: 'Rot', Green: 'Grün', Grey: 'Grau', Yellow: 'Gelb', None: 'Keine',
-    'Body colour': 'Wagenfarbe', 'Own colour': 'Eigene Farbe', 'As it is': 'Wie original', Anthracite: 'Anthrazit', 'Gloss black': 'Glanzschwarz', '5-Y-spoke': '5-Y-Speichen', '5-twin-spoke': '5-Doppelspeichen', '10-Y-spoke': '10-Y-Speichen',
+    'Body colour': 'Wagenfarbe', 'Own colour': 'Eigene Farbe', 'As it is': 'Wie original', Anthracite: 'Anthrazit', 'Gloss black': 'Glanzschwarz', '5-Y-spoke': '5-Y-Speichen', '5-twin-spoke': '5-Doppelspeichen', '10-Y-spoke': '10-Y-Speichen', '10-spoke': '10-Speichen',
     '5-arm': '5-Arm', '5-double-spoke': '5-Stern', Standard: 'Serie', 'Leave as is': 'Nicht ändern', Off: 'Aus', Petrol: 'Benzin', 'stock height': 'Serienhöhe', stock: 'Serie', off: 'aus',
     'A4 sedan': 'A4 Limousine', 'A3 sedan': 'A3 Limousine', 'A3 3-door': 'A3 Dreitürer', Comfort: 'Comfort', Efficiency: 'Efficiency', Dynamic: 'Dynamic', Building: 'Wird gebaut', 'Sending to the MMI': 'Wird ans MMI geschickt',
     'Your look is on its way': 'Dein Look ist unterwegs', "Audi's originals are on their way back": 'Audis Originale kommen zurück', 'Update the card': 'Karte aktualisieren', 'Update it now': 'Jetzt aktualisieren', 'Try again': 'Noch einmal',
