@@ -69,6 +69,10 @@ h1 {
 .lede { margin: 0; max-width: 60ch; color: var(--dim); font-size: 17px; }
 .car-pick { flex: none; margin-left: auto; width: 250px; }
 #model { width: 100%; min-width: 190px; font: 560 16px/1.2 'Archivo', sans-serif; color: var(--alu); background: var(--dash); border: 0; border-radius: 12px; padding: 14px 14px; cursor: pointer; }
+.car-pick .lang { display: block; margin: 0 0 8px auto; font: 500 14px/1.2 'Archivo', sans-serif; color: var(--alu); background: var(--dash); border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.car-pick .lang[hidden] { display: none; }
+/* other languages' longer words wrap to two lines in some buttons */
+html:not([lang="en"]) .seg button, html:not([lang="en"]) .tabs button, html:not([lang="en"]) .button { line-height: 1.2; }
 .car-pick .hint { margin: 8px 0 0; }
 .car-pick .hint[hidden] { display: block; visibility: hidden; }      /* keeps its place */
 .guide { flex: none; font-weight: 560; padding-bottom: 4px; }

@@ -8,7 +8,7 @@ import { MODELS } from '../web/js/models.js';
 import { OWN } from '../web/js/wheels.js';
 
 const [count = 10, only, start = Date.now() % 1e6] = process.argv.slice(2), root = new URL('..', import.meta.url).pathname;
-const data = (n) => JSON.parse(readFileSync(`${root}web/data/${n}.json`, 'utf8')), wheels = { ...data('wheels'), sline: data('sline'), rs4: data('rs4'), sport: Object.fromEntries(readdirSync(root + 'web/data/sport').map((f) => [f.slice(0, -5), data('sport/' + f.slice(0, -5))])) };
+const data = (n) => JSON.parse(readFileSync(`${root}web/data/${n}.json`, 'utf8')), wheels = { ...data('wheels'), sline: data('sline'), sfront: data('sfront'), rs4: data('rs4'), sport: Object.fromEntries(readdirSync(root + 'web/data/sport').map((f) => [f.slice(0, -5), data('sport/' + f.slice(0, -5))])) };
 const files = {};
 for (const f of readdirSync(root + 'files')) if (/\.orig\.kzb$|\.canim$/.test(f)) files[f.replace(/\.orig\.kzb$|\.canim$/, '')] = new Uint8Array(readFileSync(`${root}files/${f}`));
 
@@ -20,7 +20,7 @@ const PAINTS = ['#000000', '#3c3f44', '#a9adb2', '#e9e9e6', '#14223f', '#1f4f9a'
 let bad = 0, all = 0;
 for (const m of Object.values(MODELS).filter((x) => !only || x.id === only)) for (let k = 0; k < count; k++) {
   const opts = optionsFor(m, { ...DEFAULTS, paint: random() < 0.5 ? pick(PAINTS) : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), gloss: between(0.2, 0.9),
-    blackOptic: random() < 0.5, wheels: pick(['a4', 'a4', 'a5', ...Object.keys(OWN), ...rimsFor(m)]), rimSize: Math.round(between(17, 24)), calipers: pick(['none', 'silver', 'grey', 'red', 'black', 'blue', 'yellow']), rimColour: pick(['stock', 'black', 'bronze']), rimPolish: random() < 0.5, bumpers: pick(['a4', ...(m.kinds || [])]),
+    blackOptic: random() < 0.5, wheels: pick(['a4', 'a4', 'a5', ...Object.keys(OWN), ...rimsFor(m)]), rimSize: Math.round(between(17, 24)), calipers: pick(['none', 'silver', 'grey', 'red', 'black', 'blue', 'yellow']), rimColour: pick(['stock', 'black', 'bronze']), rimPolish: random() < 0.5, bumpers: pick(['a4', ...(m.kinds || []), ...(m.id === 'AU492' ? ['sfront'] : [])]),
     lowerCm: Math.round(between(0, 31)), windowTint: between(0.3, 0.95), boot: pick(['off', 'a4', 'quattro']),
     light: random() < 0.4 ? 'audi' : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), lightStrength: between(0, 1) });
   const log = [];

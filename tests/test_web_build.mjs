@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, hasCalipers, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { BUMPERS, bumperName } from '../web/js/bumpers.js';
 import { cleanBody } from '../web/js/clean.js';
@@ -26,7 +26,7 @@ import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWhee
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
-const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])),
+const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'sfront', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])),
   sport: Object.fromEntries(readdirSync(root + 'web/data/sport').map((f) => [f.slice(0, -5), JSON.parse(readFileSync(`${root}web/data/sport/${f}`, 'utf8'))])) };
 const orig = {}, py = {};
 for (const n of NAMES) {
@@ -1068,12 +1068,12 @@ if (part('rimcolours')) for (const m of Object.values(MODELS)) {
   }
 }
 
-// the brake calipers behind the own rims: in every car, before both axles, in their colour and nothing else in it, and the file keeps its length
+// the brake calipers behind the own rims: in every car, behind the front axle and ahead of the rear one, in their colour and nothing else in it, and the file keeps its length
 for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
   const file = root + `files/CARMENU_${m.id}.orig.kzb`;
   if (!existsSync(file)) continue;
-  const bytes = new Uint8Array(readFileSync(file)), last = Object.keys(OWN).at(-1);
-  for (const w of Object.keys(OWN)) {
+  const bytes = new Uint8Array(readFileSync(file)), braked = Object.keys(OWN).filter((w) => hasCalipers({ wheels: w, calipers: 'red' })), last = braked.at(-1);
+  for (const w of braked) {
     const o = optionsFor(m, { ...DEFAULTS, wheels: w, calipers: 'red', paint: '#0b0b0d' }), base = baseCar(bytes, m, o, null, wheels), bare = baseCar(bytes, m, { ...o, calipers: 'none' }, null, wheels), im = base.atlas, S = im.width, what = paintRegions(base.car), look = atlas(base.car, im, o), t = base.car.mesh('Tires');
     const red = (x, y) => { const i = y * S + x; return look[3 * i] > look[3 * i + 1] + 40; }, where = {}; let n = 0;
     for (const { mat, indices } of t.subs) if (mat === MAT.RIM) for (let q = 0; q < indices.length; q += 3) {
@@ -1088,6 +1088,8 @@ for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
     if (w === last) { const made = await buildCarmenu(bytes, m, o, base); check(`${m.label}, ${w}: built with red calipers`, made.length === bytes.length && new CarFile(made, m).image('ATLAS').img.channels === 3); }
   }
 }
+
+if (part('basics')) check('the 5-V-spoke has calipers, too', hasCalipers({ wheels: 'vspoke', calipers: 'red' }) && hasCalipers({ wheels: 'star', calipers: 'red' }));
 
 // the design Wheel: the caliper stands still while the wheel turns, and is the S or RS one with those bumpers
 if (part('calipers-AU371') && existsSync(root + 'files/CARMENU_AU371.orig.kzb')) {

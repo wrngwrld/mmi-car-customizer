@@ -77,15 +77,17 @@ const Q_MATS = { 298: 'car_surfaceShader/Q7_InteriorBWMaterial', 299: 'car_surfa
 const OPS_AVANT = {
   OPS0: { M: [[-0.00006, 0.00069, -1, -0.00635], [-0.7026, 0.71158, 0.00053, -0.24382], [-0.71158, -0.7026, -0.00044, 19.9673]],
     F: 694.51, cx: 55.5, cy: 94.5 },
-  OPS1: { M: [[0.99997, 0.00788, 0.00237, -0.00324], [0.00245, -0.01024, -0.99994, 0.01602], [0.00786, -0.99992, 0.01026, 20.80861]],
+  // Audi's cameras for the two pictures from above stand a little to one side (the upright one by 6 degrees): these look
+  // straight down, so the car is seen the same on both sides
+  OPS1: { M: [[1, 0, 0, -0.00324], [0, 0, -1, 0], [0, -1, 0, 20.80861]],
     F: 803.03, cx: 143.0, cy: 64.0, side: true },
-  OPS2: { M: [[0.00316, -0.10682, -0.99427, 0.09107], [-0.99999, -0.00065, -0.0031, 0.00621], [0.00032, -0.99428, 0.10682, 29.80055]],
+  OPS2: { M: [[0, 0, -1, 0], [-1, 0, 0, 0.00621], [0, -1, 0, 29.80055]],
     F: 915.12, cx: 51.0, cy: 113.5 },
 };
 
 export const MODELS = {
   AU492: {
-    id: 'AU492', kinds: ['sline', 's', 'rs4'], sport: { s: 'S4', rs4: 'RS4' }, menuAt: [91, 111], driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
+    id: 'AU492', kinds: ['sline', 'sfront', 's', 'rs4'], sport: { s: 'S4', rs4: 'RS4' }, menuAt: [91, 111], driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
     sums: {       // the five files, in the installer's order
       MEKKA_COMPASS_AU492: '94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',

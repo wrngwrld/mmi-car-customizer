@@ -7,6 +7,7 @@ wifi_card/update.sh a4carmenu/update.sh
 web/data/wheels.json a4carmenu/web/data/wheels.json
 web/data/menus.pack a4carmenu/web/data/menus.pack
 web/data/sline.json a4carmenu/web/data/sline.json
+web/data/sfront.json a4carmenu/web/data/sfront.json
 web/data/rs4.json a4carmenu/web/data/rs4.json
 web/data/sport/AU276-s.json a4carmenu/web/data/sport/AU276-s.json
 web/data/sport/AU370-rs.json a4carmenu/web/data/sport/AU370-rs.json
@@ -37,7 +38,12 @@ web/js/bumpers.js a4carmenu/web/js/bumpers.js
 web/js/car.js a4carmenu/web/js/car.js
 web/js/clean.js a4carmenu/web/js/clean.js
 web/js/draw.js a4carmenu/web/js/draw.js
+web/js/extras.js a4carmenu/web/js/extras.js
 web/js/guides.js a4carmenu/web/js/guides.js
+web/js/i18n.js a4carmenu/web/js/i18n.js
+web/js/lang/de.js a4carmenu/web/js/lang/de.js
+web/js/lang/fr.js a4carmenu/web/js/lang/fr.js
+web/js/lang/pl.js a4carmenu/web/js/lang/pl.js
 web/js/jpeg.js a4carmenu/web/js/jpeg.js
 web/js/kzb.js a4carmenu/web/js/kzb.js
 web/js/menus.js a4carmenu/web/js/menus.js
@@ -58,6 +64,7 @@ web/js/sha256.js a4carmenu/web/js/sha256.js
 web/js/reflectors.js a4carmenu/web/js/reflectors.js
 web/js/sport.js a4carmenu/web/js/sport.js
 web/js/store.js a4carmenu/web/js/store.js
+web/js/thin.js a4carmenu/web/js/thin.js
 web/js/tools.js a4carmenu/web/js/tools.js
 web/js/versions.js a4carmenu/web/js/versions.js
 web/js/wheels.js a4carmenu/web/js/wheels.js

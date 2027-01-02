@@ -667,9 +667,84 @@ def star():
     return w, pt.picture(3)
 
 
+# ------------------------------------------------------------------ five V-pairs, joined at the rim: polished front, dark anthracite
+
+def v_spoke():
+    """Audi Sport 8W0601025EA, measured on a front view. Unlike the other wheels the openings are not cut into the mesh:
+    with 1315 triangles their round corners come out jagged. The mesh is a smooth round dish and the picture on it has
+    the openings drawn with true arcs, black inside"""
+    W, FO, FI, MID, SLOPE = .022, .027, .052, .009, .336    # measured on Audi's picture
+    radii, zs = [.11, .20, .31, .55, .80, .93, .975, 1.0], [-.135, -.135, -.108, -.064, -.027, -.011, -.002, -.016]
+    n = 50          # no more: the brake calipers need the room
+
+    w = Wheel()
+
+    def at(i, k):
+        return (*polar(radii[k], 2 * pi * (i % n) / n), zs[k])
+
+    for i in range(n):
+        w.add([(0, 0, zs[0]), at(i, 0), at(i + 1, 0)], 0, 'face', UP)
+        for k in range(len(radii) - 1):
+            w.add([at(i, k), at(i, k + 1), at(i + 1, k + 1)], 0, 'face', UP)
+            w.add([at(i, k), at(i + 1, k + 1), at(i + 1, k)], 0, 'face', UP)
+    w.barrel([(.972, -.03, .83), (.905, -.20, .80), (.875, -.88, .75)], pi * 4 / 180, 30)      # seen on the far side of the car
+    w.finish('5-V-spoke')
+
+    p = Paint(lambda r, th: np.zeros_like(r))
+    r = p.r * (.966 / .985)                                     # drawn as measured, out to the same edge as the other rims
+    # every sector folded onto one half: 0 in the middle of the crown at the rim, 36 degrees on a V's axis
+    fold = np.abs((p.th + D) % (2 * D) - D)
+    x, y = r * np.sin(fold), r * np.cos(fold)
+    along = x * sin(D) + y * cos(D)                             # in the V's frame: along its axis
+    across = -x * cos(D) + y * sin(D)                           # and across it, towards the crown
+    off = (across - (MID + (along - .15) * SLOPE)) / np.hypot(1, SLOPE)        # from the arm's middle, towards the crown
+
+    def rounded(rho, *d):
+        """the inside (positive) of all these edges, with corners of radius rho"""
+        return rho - np.sqrt(sum(np.maximum(rho - q, 0) ** 2 for q in d))
+
+    px = 1 / p.R
+
+    def cover(d):
+        return np.clip(d / px + .5, 0, 1)
+
+    # the polished U: the outer outline without the inner one, and the arms down to the hub
+    wp = W + .004 * np.clip((r - .45) / .25, 0, 1)
+    polished = np.minimum(cover(rounded(.060, off + wp, .979 - r)), 1 - cover(rounded(.045, off - wp, .942 - r)))
+    polished *= cover(along - .135)
+    # the openings: black, under the crown and inside each V
+    out = rounded(.050, off - W - FO, .836 - r, r - .353)
+    mine = rounded(.022, -off - W - FI, .836 - r, r - .353)
+    hole = np.maximum(out, mine)
+
+    grey = 76 - 32 * np.clip((r - .30) / .40, 0, 1) + 14 * np.clip(-hole / .040, 0, 1) - 6 * np.cos(p.th - pi) * (r > .9) + 6 * np.cos(2 * (p.th - .6))
+    a = grey.astype(float)
+    # the rim's edge outside the openings: a grey step, a dark groove, then the thin bright lip
+    step, lip = np.clip((p.r - .852) / .008, 0, 1), np.clip((p.r - .952) / .008, 0, 1)
+    groove = np.clip((p.r - .912) / .008, 0, 1) * np.clip((.952 - p.r) / .008, 0, 1)
+    a = a * (1 - step) + step * 104
+    a = a * (1 - groove) + groove * 50
+    a = a * (1 - lip) + lip * (106 + 18 * np.cos(2 * (p.th - .5)))
+    a += np.clip(1 - np.abs(p.r - .992) / .008, 0, 1) * 42 * (1 - polished)
+    # diamond cut: a mirror with the lathe's fine rings in it, so the light stands on it as two opposite wedges
+    sheen = np.abs(np.cos(p.th - .75)) ** 5 + .45 * np.abs(np.sin(p.th - .75)) ** 14
+    cut = 248 + 10 * sheen + 4 * np.sin(2 * pi * r / .034)
+    a = a * (1 - polished) + polished * np.clip(cut, 0, 255)
+    deep = 2 + 10 * np.exp(-((r - .80) / .045) ** 2) * (.4 + .6 * np.abs(np.cos(p.th)))      # a hint of the barrel
+    deep += 10 * np.clip(1 + hole / .018, 0, 1) * (hole > 0)     # and of the openings' walls
+    h = cover(hole)
+    a = a * (1 - h) + deep * h
+    ring = np.clip(1 - np.abs(p.r - .113) / .008, 0, 1)            # the hub cap's rim
+    p.a = a * (1 - ring) + ring * 96
+    p.discs(.198, ((.060, 44), (.054, 5), (.038, 14), (.025, 9)), 0)     # black caps on the bolts, as in Audi's picture
+    for bx, by in (polar(.198, 2 * s * D) for s in range(5)):        # a little light on each cap
+        p.a += 120 * np.exp(-((p.r * np.sin(p.th) - bx + .016) ** 2 + (p.r * np.cos(p.th) - by - .018) ** 2) / .011 ** 2) + 30 * np.exp(-((p.r * np.sin(p.th) - bx - .012) ** 2 + (p.r * np.cos(p.th) - by + .02) ** 2) / .018 ** 2)
+    return w, p.picture(1.0)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm), ('star', star)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm), ('star', star), ('vspoke', v_spoke)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)

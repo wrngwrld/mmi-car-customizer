@@ -14,6 +14,10 @@
    "a4carmenu/web/data/sline.json"
   ],
   [
+   "data/sfront.json",
+   "a4carmenu/web/data/sfront.json"
+  ],
+  [
    "data/rs4.json",
    "a4carmenu/web/data/rs4.json"
   ],
@@ -134,8 +138,28 @@
    "a4carmenu/web/js/draw.js"
   ],
   [
+   "js/extras.js",
+   "a4carmenu/web/js/extras.js"
+  ],
+  [
    "js/guides.js",
    "a4carmenu/web/js/guides.js"
+  ],
+  [
+   "js/i18n.js",
+   "a4carmenu/web/js/i18n.js"
+  ],
+  [
+   "js/lang/de.js",
+   "a4carmenu/web/js/lang/de.js"
+  ],
+  [
+   "js/lang/fr.js",
+   "a4carmenu/web/js/lang/fr.js"
+  ],
+  [
+   "js/lang/pl.js",
+   "a4carmenu/web/js/lang/pl.js"
   ],
   [
    "js/jpeg.js",
@@ -216,6 +240,10 @@
   [
    "js/store.js",
    "a4carmenu/web/js/store.js"
+  ],
+  [
+   "js/thin.js",
+   "a4carmenu/web/js/thin.js"
   ],
   [
    "js/tools.js",

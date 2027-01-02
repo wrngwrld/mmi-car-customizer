@@ -7,7 +7,7 @@ import { CarFile, HALF, MAT } from './kzb.js';
 import { maxFilter, uvMask } from './raster.js';
 import { toHalf } from './wheels.js';
 
-export const BUMPERS = { a4: 'Standard', sline: 'S line', rs4: 'RS4', s: 'S', rs: 'RS' };
+export const BUMPERS = { a4: 'Standard', sline: 'S line', sfront: 'S line front', rs4: 'RS4', s: 'S', rs: 'RS' };
 /** what this car's are called: S3 and RS3, S4, SQ5 */
 export const bumperName = (model, kind) => model.sport?.[kind] || BUMPERS[kind];
 const S = 2048;

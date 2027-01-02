@@ -48,16 +48,19 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 | Option | What you can have |
 |---|---|
 | **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
+| **Deep black** | black paint as in Audi's studio pictures, with six light styles (one made after Audi's photos) |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
 | **Panoramic roof** | a glass roof you can look through, for every car but the convertibles (from v1.10 on) |
 | **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
-| **Rims** | eleven designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
-| **Rim colour** | silver, anthracite, gloss black, bronze or any colour; polished faces can stay bright (from v1.10 on) |
+| **Rims** | twelve designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
+| **Rim colour** | silver, anthracite, gloss black, bronze or any colour; polished faces can stay bright (from v1.10 on); not the 5-V-spoke, which stays as it is |
 | **Brake calipers** | silver, grey, red, black, blue or yellow behind the rims made for this project, or none (from v1.10 on). The menu design *Wheel* shows them in detail, with S or RS bumpers those of the S and RS models with their logo |
 | **Bumpers** | Audi's standard ones or the whole S and RS model: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5, SQ7 (from v1.9 on); S line for the A4 |
 | **Rear reflectors** | the red ones in the rear bumper as on the real car, or none and a smooth bumper (from v1.9 on) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
-| **Windows** | from Audi's tint to nearly black |
+| **Windows** | from Audi's tint to nearly black, on the A4 Avant also for the rear windows alone |
+| **A4 Avant extras** | chrome rings and emblems, no lettering at the rear, *quattro* in the grille, twin chrome tailpipes, a dark interior, an S line front |
+| **Your car as a picture** | a large PNG with a clear background, from the free view |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
 | **Menus** (from v1.9 on) | twelve own designs with your car in them, in place of Audi's: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
 
@@ -88,7 +91,17 @@ the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do n
 
 *Audi's own MMI software with the new menus, running on a computer. The last picture is Halo: the light follows the knob and glides over the car.*
 
-**Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other six were modelled for this project, *5-arm* and *5-double-spoke* after 19-inch wheels of the S3 (from v1.10 on).
+**A4 Avant extras.** Each has its own switch, and all are off until you turn them on. *Deep black* and its light styles come with any black
+paint; with such a paint the grey wind of drive select *Dynamic* is left out, so that the Avant still looks like one. These have run in the
+customizer's preview only, **not in a car yet**.
+
+![A black A4 Avant from the front and from behind: chrome rings, 5-V-spoke rims, twin tailpipes, dark rear windows](docs/img/a4-avant-extras.jpg)
+
+*Drawn by the customizer's free view.*
+
+**Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other seven were modelled for this project, *5-arm* and *5-double-spoke* after 19-inch wheels of the S3 (from v1.10 on), the 5-V-spoke after Audi Sport 8W0601025EA.
+
+<img src="docs/img/rim-5-v-spoke.jpg" width="280" alt="The 5-V-spoke from the front: diamond-cut arms on anthracite">
 
 ![Ten of the rims: Audi's from the A4, A5, Q2, Q5 and Q7, and 5-Y-spoke, Rotor, 5-twin-spoke, 10-Y-spoke and 5-arm](docs/img/rims.jpg)
 
