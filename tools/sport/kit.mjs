@@ -118,14 +118,14 @@ export class Parts {
     }
   }
   /** a wide honeycomb as in the RS models' grilles: cells pitch wide apart and row high; diagonal webs and paired level ones, with walls behind them */
-  combRS({ inside, X, pitch, row, w = 0.0042, box: [z0, y0, z1, y1], uv, wall, n = [-0.8, 0.5, 0], deep = 0.03, sides = [1, -1] }) {
+  combRS({ inside, X, pitch, row, w = 0.0042, box: [z0, y0, z1, y1], uv, wall, n = [-0.8, 0.5, 0], deep = 0.03, inner = [-0.3, -1, 0], sides = [1, -1] }) {
     for (const s of sides) {
       const q = this.part(336), b = this.part(338), put = (P, Q, nn, up) => {
         if (!inside(...P) || !inside(...Q)) return;
         const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), nx = ((-(Q[1] - P[1]) / l) * w) / 2, ny = (((Q[0] - P[0]) / l) * w) / 2, o = q.p.length;
         for (const [u, g] of [[P, 1], [P, -1], [Q, 1], [Q, -1]]) { const z = u[0] + nx * g, y = u[1] + ny * g; q.p.push([X(z, y), y, s * z]); q.n.push(norm([nn[0], nn[1], nn[2] * s])); q.uv.push(uv); }
         q.tri.push([o, o + 1, o + 3], [o, o + 3, o + 2]);
-        const e = b.p.length; for (const u of [P, Q]) for (const d of [0.001, deep]) { b.p.push([X(...u) + d, u[1] + (d > 0.01 ? up : 0), s * u[0]]); b.n.push(norm([-0.3, -1, 0])); b.uv.push(wall); } b.tri.push([e, e + 1, e + 3], [e, e + 3, e + 2]);
+        const e = b.p.length; for (const u of [P, Q]) for (const d of [0.001, deep]) { b.p.push([X(...u) + d, u[1] + (d > 0.01 ? up : 0), s * u[0]]); b.n.push(norm(inner)); b.uv.push(wall); } b.tri.push([e, e + 1, e + 3], [e, e + 3, e + 2]);
       };
       const h = row / 2, a = pitch / 3, g = row * 0.11;                                        // a: half of a cell's level edge, g: half the gap between two cells above one another
       for (let i = Math.floor((z0 - pitch) / pitch); i * pitch < z1 + pitch; i++) for (let j = 0; j * row < y1 - y0 + 2 * row; j++) {

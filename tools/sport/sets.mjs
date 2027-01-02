@@ -17,17 +17,17 @@ const inBox = ([x, y, z], [x0, y0, z0, x1, y1, z1]) => x >= x0 && x <= x1 && y >
 
 /** the Q2's rear lamps mirror so much that their red looks pale on a flat field: it is turned to where it looks reddest */
 const calm = (C, n) => (C.id === 'AU276' ? norm(n[0] > 0 ? [1, -0.12, 0] : [-1, 0.4, 0]) : n);
-/** lettering on the boot lid: [word, z of the left edge, y of the lower edge, height of the red field] */
-export function onLid(C, K, [word, z0, y0, H]) {
+/** lettering on the boot lid: [word, z of the left edge, y of the lower edge, height of the red field]; ink: the frame's and the letters' colour */
+export function onLid(C, K, [word, z0, y0, H], ink = C.tone(0.85)) {
   const red = C.red(C.id === 'AU426' || C.id === 'AU736' || C.id === 'AU276' ? 80 : undefined), on = (a, b) => { const z = z0 - a, y = y0 + b, h = C.hit(z, y, false) || C.hit(z, y + 0.01, false) || { x: 2.7, n: [1, 0, 0] }; return [[h.x, y, z], h.n, [0, 0, -1], [0, 1, 0]]; };
-  logo(word, on, H, (kind, V, T) => K.list.push({ mat: kind === 'red' ? 339 : 336, p: V.map((v) => v[0]), n: V.map((v) => (kind === 'red' ? calm(C, v[1]) : v[1])), uv: V.map(() => (kind === 'red' ? red : C.tone(kind === 'edge' ? 0.04 : 0.85))), tri: T }));
+  logo(word, on, H, (kind, V, T) => K.list.push({ mat: kind === 'red' ? 339 : 336, p: V.map((v) => v[0]), n: V.map((v) => (kind === 'red' ? calm(C, v[1]) : v[1])), uv: V.map(() => (kind === 'red' ? red : kind === 'edge' ? C.tone(0.04) : ink)), tri: T }));
 }
-/** lettering in the grille; X(z, y): the grille's surface */
-export function inGrille(C, K, [word, z0, y0, H], X) {
-  const red = C.red(C.id === 'AU426' || C.id === 'AU736' || C.id === 'AU276' ? 80 : undefined), on = (a, b) => { const y = y0 + b, z = z0 + a; return [[X(z, y) - 0.006, y, z], [-0.98, 0.15, 0], [0, 0, 1], [0, 1, 0]]; };
+/** lettering in the grille; X(z, y): the grille's surface; ink: the frame's and the letters' colour, up: how far they look up */
+export function inGrille(C, K, [word, z0, y0, H], X, ink = C.tone(0.85), up = 0.15) {
+  const red = C.red(C.id === 'AU426' || C.id === 'AU736' || C.id === 'AU276' ? 80 : undefined), on = (a, b) => { const y = y0 + b, z = z0 + a; return [[X(z, y) - 0.006, y, z], [-0.98, up, 0], [0, 0, 1], [0, 1, 0]]; };
   // on a small black plate, as on the real cars
   const plate = K.part(338), w = 3.45 * H + (word[0] === 'R' ? 0.55 * H : 0) - (word.length < 3 ? 1.15 * H : 0), n = 6; for (let i = 0; i <= n; i++) for (const b of [-0.08 * H, 1.08 * H]) { const [p] = on(-0.05 * H + (w * i) / n + 0.32 * b, b); plate.p.push([p[0] + 0.003, p[1], p[2]]); plate.n.push(norm([-1, -0.3, 0])); plate.uv.push(C.tone(0.02)); if (i && b > 0) { const o = 2 * i; plate.tri.push([o - 2, o, o + 1], [o - 2, o + 1, o - 1]); } }
-  logo(word, on, H, (kind, V, T) => K.list.push({ mat: kind === 'red' ? 339 : 336, p: V.map((v) => v[0]), n: V.map((v) => (kind === 'red' ? calm(C, v[1]) : v[1])), uv: V.map(() => (kind === 'red' ? red : C.tone(kind === 'edge' ? 0.04 : 0.85))), tri: T }));
+  logo(word, on, H, (kind, V, T) => K.list.push({ mat: kind === 'red' ? 339 : 336, p: V.map((v) => v[0]), n: V.map((v) => (kind === 'red' ? calm(C, v[1]) : v[1])), uv: V.map(() => (kind === 'red' ? red : kind === 'edge' ? C.tone(0.04) : ink)), tri: T }));
 }
 
 // ---- A3: S3 -------------------------------------------------------------------------------------------------
@@ -52,7 +52,7 @@ function s3(rear, lid, badge, cuts = []) {
 const OLD3 = (rear, z) => (mat, c, v) => mat === 338 && ((c[0] > (rear ? 2.2 : 2.35) && z(c) < 1.13 && (c[1] < 0.6 || (z(c) < 0.56 && c[1] < 0.645))) || (c[0] < -2.7 && ((z(c) < 0.635 && c[1] > 0.455 && c[1] < 1.02 && !v.every((p) => Math.abs(p[2]) < 0.235 && p[1] > 0.83)) || (z(c) > 0.56 && c[1] > 0.33 && c[1] < 0.68) || c[1] < 0.41)));
 function rs3(rear, lid, badge, cuts = [], sill) {
   return (C, K) => {
-    frontA3(C); rs3Front(C, K); rs3Rear(C, K, rear); s3Sills(C, K, sill); onLid(C, K, lid); inGrille(C, K, ['RS3', -0.577, 0.896, 0.04], (z, y) => at(S3F.gx, y) + S3F.curve * z * z);
+    frontA3(C); rs3Front(C, K); rs3Rear(C, K, rear); s3Sills(C, K, sill); onLid(C, K, lid, C.trim(0.85)); inGrille(C, K, ['RS3', -0.577, 0.896, 0.04], (z, y) => at(S3F.gx, y) + S3F.curve * z * z, C.trim(0.85), -0.2);
     const old = letters(badge), gone = OLD3(rear, (c) => Math.abs(c[2])), { top, bottom } = RS3F.zone;
     // Audi's own walls behind the frame: seen from the side they reflect the sky, white behind the honeycomb (rs3Front has a dark one)
     const wall = (mat, c, v) => {
