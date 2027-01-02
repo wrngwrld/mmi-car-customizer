@@ -636,7 +636,7 @@ function syncControls() {
   const kind = Object.keys(SHIFT_AT).find((k) => SHIFT_AT[k] === opts.shift); markSeg('shift', opts.shift ? kind || shiftKind : 'off'); $('shiftRow').hidden = !opts.shift; $('shiftAt').value = opts.shift || SHIFT_AT.petrol; $('shiftOut').textContent = opts.shift ? `${opts.shift} rpm` : 'off';
   $('menusHint').textContent = !ready ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
-      + (opts.menus === 'off' ? '' : (model.screen ? ' For MHI2_ER_AU37x_P4203 (MU1168, emulator only), MHI2_ER_AU37x_P5089 (MU1326) and MHI2_US_AU37X_K5512 (MU1484). They have been tried in a real S3 Sportback with MU1326.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
+      + (opts.menus === 'off' ? '' : (model.screen ? ' For MHI2_ER_AU37x_P4203 (MU1168), MHI2_ER_AU37x_P5089 and P5153 (MU1326) and MHI2_US_AU37X_K5512 (MU1484). They have been tried in a real S3 Sportback, A3 sedan and RS3 sedan.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;

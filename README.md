@@ -76,10 +76,10 @@ tell them, and *Shift lights* in the customizer adds a row of lights that flash 
 lights, in the own menus, in Audi's main menu and on the 3D car in drive select and in the car menu. Not every car reports all of them. An A4
 does not say which headlights are on: there the low beams follow the MMI's night display.
 
-The development version supports `MHI2_ER_AU37x_P4203` (MU1168) on the three-door A3, sedan, Sportback and Cabriolet. The menus and Performance have been tried in the sedan emulator. A test in a real car is still pending.
+The development version supports `MHI2_ER_AU37x_P4203` (MU1168) on the three-door A3, sedan, Sportback and Cabriolet. It runs in a real RS3 sedan, own menus and Performance included.
 
 The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or in an A3, S3 or RS3, whose smaller screen they are laid out for,
-`MHI2_ER_AU37x_P4203` (MU1168), `MHI2_ER_AU37x_P5089` or `MHI2_ER_AU37x_P5153` (both MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in four real cars, an A4 Avant, an S3 Sportback, an S3 from the US and an A3 sedan; in the other cars only in Audi's own MMI software on a computer. Make
+`MHI2_ER_AU37x_P4203` (MU1168), `MHI2_ER_AU37x_P5089` or `MHI2_ER_AU37x_P5153` (both MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in five real cars, an A4 Avant, an S3 Sportback, an S3 from the US, an A3 sedan and an RS3 sedan; in the other cars only in Audi's own MMI software on a computer. Make
 the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)

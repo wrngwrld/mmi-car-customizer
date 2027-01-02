@@ -45,7 +45,7 @@ The [step-by-step guide](https://github.com/$REPO#step-by-step) explains every s
 
 Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/mmi-car-customizer/) and install it over the one you have. Your backup stays.
 
-Only for the Audi A4 (B9), A5 (F5), Q2, Q5 (FY) and Q7 (4M) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`, and the A3, S3 and RS3 (8V) with \`MHI2_ER_AU37x_P4203_MU1168\` (emulator only), \`MHI2_ER_AU37x_P5089_MU1326\` or \`MHI2_US_AU37X_K5512_MU1484\`. Not made, checked or supported by Audi.
+Only for the Audi A4 (B9), A5 (F5), Q2, Q5 (FY) and Q7 (4M) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`, and the A3, S3 and RS3 (8V) with \`MHI2_ER_AU37x_P4203_MU1168\`, \`MHI2_ER_AU37x_P5089_MU1326\`, \`MHI2_ER_AU37x_P5153_MU1326\` or \`MHI2_US_AU37X_K5512_MU1484\`. Not made, checked or supported by Audi.
 T
     if [ -n "$prev" ]; then
         printf '\n[All changes since %s](https://github.com/%s/compare/%s...%s)\n' "$prev" "$REPO" "$prev" "$TAG"
