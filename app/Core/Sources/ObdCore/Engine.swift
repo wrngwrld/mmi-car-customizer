@@ -31,7 +31,7 @@ import Observation
     public func begin(_ l: ElmLink) { end(); link = l; note("adapter connected"); work = Task { [weak self] in while !Task.isCancelled { guard let self else { return }; await self.turn() } } }
     public func end() { work?.cancel(); work = nil; if link != nil { note("adapter gone") }; link = nil; ready = false; car = .unknown; forget() }
     public func forgetMost() { most = values }
-    private func forget() { values = [:]; heard = [:]; raw = [:]; kw = nil }
+    private func forget() { values = [:]; heard = [:]; raw = [:]; kw = nil; told = nil }
 
     public func record() { guard tape == nil else { return }; let t = Recording(); tape = t; records = t.began; note("recording") }
     /// ends it; nil: none runs
@@ -49,7 +49,7 @@ import Observation
         // not for an adapter: what belongs together, asked of the car in one go, for the own menus from v1.11 on (OwnObd.java)
         case "ATMMI": return "MMI1\r"
         case "ATMMIT": wanted[0x62] = Date(); old(); guard let nm = values[.torque] else { return "NO DATA\r" }; return "MMIT\(Int((nm * 10).rounded()))" + (kw.map { ",P\(Int(($0 * 10).rounded()))" } ?? "") + "\r"
-        case "ATMMIF": wanted[Self.fuel] = Date(); old(); guard let l = flow(), let v = values[.speed] else { return "NO DATA\r" }; return "MMIF\(Int((l * 100).rounded())),S\(Int((v * 10).rounded()))\r"
+        case "ATMMIF": wanted[Self.fuel] = Date(); old(); guard let l = flow(), let v = values[.speed] else { return "NO DATA\r" }; return "MMIF\(Int((l * 100).rounded())),S\(Int((v * 10).rounded()))\(told == nil ? "" : ",E1")\r"
         case "ATRV": return values[.voltage].map { String(format: "%.1fV\r", $0) } ?? "?\r"
         default: if q.hasPrefix("AT") { return "OK\r" }
         }
@@ -71,9 +71,15 @@ import Observation
     @ObservationIgnored private var kw: Double?
     private static let fuel = -2
     private var diesel: Bool { can.contains(0x77) && !can.contains(0x0E) }
-    /// Litres an hour, an estimate for cars that do not tell it. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
+    /// Litres an hour as the engine itself tells them, by one of Audi's own questions: what the instruments show comes from there too
+    @ObservationIgnored private var fuelBy: String?
+    @ObservationIgnored private var told: Double?
+    @ObservationIgnored private var toldAt = Date.distantPast
+    @ObservationIgnored private var fuels = ""
+    /// Else an estimate. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
     /// A petrol engine: out of its air, 14.3 g for a gram of fuel, 745 g a litre
-    private func flow() -> Double? { diesel ? kw.map { max(0, $0) / 4.28 } : values[.air].map { $0 * 3600 / (14.3 * 745) } }
+    private func flow() -> Double? { told ?? guess() }
+    private func guess() -> Double? { diesel ? kw.map { max(0, $0) / 4.28 } : values[.air].map { $0 * 3600 / (14.3 * 745) } }
     private func turn() async {
         old()
         do { if ready { silentSince = nil; try await ask() } else if try await rest() { return } else { try await setUp() } }
@@ -130,12 +136,16 @@ import Observation
         let a = try await own("22" + did); guard let l = a.split(separator: "\r").first(where: { $0.hasPrefix("62" + did) && $0.count >= 10 }) else { return nil }; return Int(l.dropFirst(6).prefix(4), radix: 16)
     }
     private func more(engine: Bool) async throws {
-        boostBy = nil; torqueBy = nil; most63 = 0
+        boostBy = nil; torqueBy = nil; fuelBy = nil; told = nil; most63 = 0
         if engine, can.contains(0x0B), let kpa = Elm.bytes(try await own("010B"), pid: 0x0B, count: 1)?.first {
             for (did, times) in [("202A", 0.08), ("103C", 1.0)] { let v = try await word(did); note("boost \(did): \(v.map(String.init) ?? "-"), standard \(kpa) kPa"); if let v, abs(Double(v) * times / 10 - Double(kpa)) < 12 { boostBy = (did, times); break } }
         }
         if can.contains(0x62), let b = Elm.bytes(try await own("0163"), pid: 0x63, count: 2) { most63 = Double(b[0] * 256 + b[1]); note("torque: standard, of \(Int(most63)) Nm") }
         if most63 <= 0 { can.remove(0x62); if engine { for did in ["1047", "437C", "2002", "1010"] { let v = try await word(did); note("torque \(did): \(v.map(String.init) ?? "-")"); if let v, abs(Self.signed(v)) < 12000 { torqueBy = did; can.insert(0x62); break } } } }
+        guard engine else { return }
+        for did in ["111A", "113F", "204C", "10A0"] { let v = try await word(did); note("fuel \(did): \(v.map(String.init) ?? "-")"); if let v, v <= 15000, fuelBy == nil { fuelBy = did } }
+        // only for the log, to find out how much of the torque the engine's own friction takes: its drag, and what it injects
+        for did in ["209C", "1139"] { let v = try await word(did); note("engine \(did): \(v.map(String.init) ?? "-")") }
     }
     private static func signed(_ v: Int) -> Int { v > 0x7FFF ? v - 0x10000 : v }
     /// the two that have their own way; false: ask as for any other
@@ -158,9 +168,14 @@ import Observation
     private func ask() async throws {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         func asks(_ p: Int) -> Bool { Date().timeIntervalSince(wanted[p] ?? .distantPast) < 10 }
-        let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && (asks(0x62) || asks(Self.fuel) && diesel)) }
+        let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && (asks(0x62) || asks(Self.fuel) && diesel && fuelBy == nil)) }
         let thirsty = mmi && asks(Self.fuel)
-        let all = Reading.allCases.filter { (!$0.recorded || thirsty && ($0 == .speed || $0 == .air && !diesel)) && !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
+        // before the round counts on: else the others' turns could be skipped again and again
+        if thirsty, tape == nil, let f = fuelBy, Date().timeIntervalSince(toldAt) > 0.6 {
+            toldAt = Date(); if let v = try await word(f), v <= 15000 { told = Double(v) / 100; heardFuel = Date(); quiet = 0; fuels = "fuel \(f): \(String(format: "%.2f", Double(v) / 100)) l/h, worked out \(guess().map { String(format: "%.2f", $0) } ?? "-")\n" }
+            try await Task.sleep(for: .milliseconds(30)); return
+        }
+        let all = Reading.allCases.filter { (!$0.recorded || thirsty && ($0 == .speed || $0 == .air && !diesel && fuelBy == nil)) && !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
         var r = !fast.isEmpty && round % 2 == 0 ? fast[round / 2 % fast.count] : all[round / (fast.isEmpty ? 1 : 2) % all.count]
         if tape != nil {                                     // while a recording runs, three of four questions are for what makes the power, whoever else knows it
             let power: Set<Reading> = [.rpm, .torque, .boost, .air, .fill], has = Reading.allCases.filter { $0.pid.map(can.contains) ?? true }, first = has.filter { power.contains($0) && !($0 == .fill && can.contains(0x10)) }, rest = has.filter { !power.contains($0) }
@@ -181,7 +196,8 @@ import Observation
     }
     private func set(_ r: Reading, _ v: Double) { values[r] = v; heard[r] = Date(); most[r] = max(most[r] ?? v, v); if let t = tape, Date().timeIntervalSince(t.began) <= Recording.most { tape?.add(r, values) } }
     /// nothing old stays on the screen
-    private func old() { for (r, t) in heard where Date().timeIntervalSince(t) > (tape != nil && dash && r == .oil ? Self.seldom + 6 : 6) { heard[r] = nil; values[r] = nil; raw[r] = nil; if r == .torque { kw = nil } } }
+    @ObservationIgnored private var heardFuel = Date.distantPast
+    private func old() { if Date().timeIntervalSince(heardFuel) > 6 { told = nil }; for (r, t) in heard where Date().timeIntervalSince(t) > (tape != nil && dash && r == .oil ? Self.seldom + 6 : 6) { heard[r] = nil; values[r] = nil; raw[r] = nil; if r == .torque { kw = nil } } }
 
-    public var report: String { "MMI OBD\ncan: " + can.sorted().map(Elm.hex).joined(separator: " ") + "\n" + Reading.allCases.map { "\($0): \(values[$0].map { String(format: "%.2f", $0) } ?? "-"), max \(most[$0].map { String(format: "%.2f", $0) } ?? "-")" }.joined(separator: "\n") + "\n\n" + log.joined(separator: "\n") + "\n" }
+    public var report: String { "MMI OBD\ncan: " + can.sorted().map(Elm.hex).joined(separator: " ") + "\n" + Reading.allCases.map { "\($0): \(values[$0].map { String(format: "%.2f", $0) } ?? "-"), max \(most[$0].map { String(format: "%.2f", $0) } ?? "-")" }.joined(separator: "\n") + "\n" + fuels + "\n" + log.joined(separator: "\n") + "\n" }
 }

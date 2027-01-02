@@ -113,13 +113,13 @@ public final class OwnGauges {
     public static synchronized String unit(int i) { int u = unit[i]; return i == RANGE ? u == MILES ? "mi" : "km" : u == KM_L ? "km/l" : u == PER_HOUR ? "l/h" : u == MPG_UK || u == MPG_US ? "mpg" : "l/100"; }
     /** the end of its bar */
     public static synchronized float end(int i) { int u = unit[i]; return u == KM_L ? 30f : u == PER_HOUR ? 10f : u == MPG_UK || u == MPG_US ? 80f : 20f; }
-    /** What is used just now, worked out by the app from what the engine says: for cars whose instruments keep it to themselves (an A4). In the unit of the average, by the hour while the car stands */
-    private static boolean guess, tells; private static float flow = Float.NaN;
-    public static synchronized boolean guessed() { return guess; } static synchronized boolean thirsty() { return trip && !tells; }
-    static synchronized void fuel(float perHour, float kmh) {
+    /** What is used just now, over the app: told by the engine, else worked out (rough): for cars whose instruments keep it to themselves (an A4). In the unit of the average, by the hour while the car stands */
+    private static boolean guess, tells, rough; private static float flow = Float.NaN;
+    public static synchronized boolean guessed() { return guess && rough; } static synchronized boolean thirsty() { return trip && !tells; }
+    static synchronized void fuel(float perHour, float kmh, boolean engine) {
         if (!thirsty() || perHour != perHour) return; flow = flow == flow ? flow + (perHour - flow) * .4f : perHour; int a = unit[AVERAGE], u = kmh < 5f ? PER_HOUR : a == PER_HOUR ? PER_100 : a; float l = Math.max(.05f, flow);
         float x = u == PER_HOUR ? flow : u == KM_L ? kmh / l : u == MPG_US ? kmh * .621371f / (l * .264172f) : u == MPG_UK ? kmh * .621371f / (l * .219969f) : flow / kmh * 100f; x = Math.min(99f, x);
-        if (unit[USE] != u || !(x <= most[USE])) most[USE] = x; unit[USE] = u; value[USE] = x; heard[USE] = System.currentTimeMillis(); guess = true;
+        if (unit[USE] != u || !(x <= most[USE])) most[USE] = x; unit[USE] = u; value[USE] = x; heard[USE] = System.currentTimeMillis(); guess = true; rough = !engine;
     }
     static synchronized void trip(int i, int state, float x, int u) {
         boolean ok = state == 1 && x >= 0f && x < 5000f && (i == RANGE ? u == KM || u == MILES : u >= PER_100 && u <= MPG_US); int k = i - USE, now = state * 100 + u; if (was[k] != now) { was[k] = now; OwnLights.engine("engine " + (i == USE ? "use" : i == AVERAGE ? "average" : "range") + " state " + state + " unit " + u + " " + text(x)); }

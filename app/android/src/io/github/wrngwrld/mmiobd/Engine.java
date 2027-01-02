@@ -27,7 +27,7 @@ final class Engine {
     synchronized void end() { if (work != null) work.interrupt(); work = null; if (link != null) note("adapter gone"); link = null; ready = false; silentSince = -1; car = Car.UNKNOWN; forget(); }
     private synchronized boolean mine() { return work == Thread.currentThread(); }
     synchronized void forgetMost() { most.clear(); most.putAll(values); }
-    private void forget() { values.clear(); heard.clear(); raw.clear(); kw = null; }
+    private void forget() { values.clear(); heard.clear(); raw.clear(); kw = null; told = null; }
     /** is the app on the screen? If not, a parked car is left in peace: see rest() */
     void front(boolean f) { front = f; }
     synchronized void mmi(boolean there) { if (there == mmi) return; mmi = there; note(there ? "MMI connected" : "MMI gone"); }
@@ -46,7 +46,7 @@ final class Engine {
             // not for an adapter: what belongs together, asked of the car in one go, for the own menus from v1.11 on (OwnObd.java)
             if (q.equals("ATMMI")) return "MMI1\r";
             if (q.equals("ATMMIT")) { wanted.put(0x62, now()); old(); Double nm = values.get(Reading.TORQUE); return nm == null ? "NO DATA\r" : "MMIT" + Math.round(nm * 10) + (kw == null ? "" : ",P" + Math.round(kw * 10)) + "\r"; }
-            if (q.equals("ATMMIF")) { wanted.put(FUEL, now()); old(); Double l = flow(), v = values.get(Reading.SPEED); return l == null || v == null ? "NO DATA\r" : "MMIF" + Math.round(l * 100) + ",S" + Math.round(v * 10) + "\r"; }
+            if (q.equals("ATMMIF")) { wanted.put(FUEL, now()); old(); Double l = flow(), v = values.get(Reading.SPEED); return l == null || v == null ? "NO DATA\r" : "MMIF" + Math.round(l * 100) + ",S" + Math.round(v * 10) + (told == null ? "" : ",E1") + "\r"; }
             switch (q) { case "ATZ": case "ATI": return "ELM327 v1.5\r"; case "ATDPN": return "A6\r"; case "ATRV": { Double v = values.get(Reading.VOLTAGE); return v == null ? "?\r" : String.format(Locale.ROOT, "%.1fV\r", v); } default: if (q.startsWith("AT")) return "OK\r"; }
         }
         int p = Integer.parseInt(q.substring(2), 16); synchronized (this) { wanted.put(p, now()); }
@@ -66,9 +66,12 @@ final class Engine {
     /** The power in kW that belongs to the last torque: no car tells it, so the engine speed is asked for right after the torque */
     private Double kw; private static final int FUEL = -2;
     private boolean diesel() { return can.contains(0x77) && !can.contains(0x0E); }
-    /** Litres an hour, an estimate for cars that do not tell it. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
+    /** Litres an hour as the engine itself tells them, by one of Audi's own questions: what the instruments show comes from there too */
+    private String fuelBy, fuels = ""; private Double told; private long toldAt = -100000, heardFuel = -100000;
+    /** Else an estimate. A diesel: out of its power, with what its friction takes, as an engine makes about 43 % of the fuel's 9.95 kWh a litre into that.
      *  A petrol engine: out of its air, 14.3 g for a gram of fuel, 745 g a litre */
-    private Double flow() { if (diesel()) return kw == null ? null : Double.valueOf(Math.max(0, kw) / 4.28); Double a = values.get(Reading.AIR); return a == null ? null : Double.valueOf(a * 3600 / (14.3 * 745)); }
+    private Double flow() { return told != null ? told : guess(); }
+    private Double guess() { if (diesel()) return kw == null ? null : Double.valueOf(Math.max(0, kw) / 4.28); Double a = values.get(Reading.AIR); return a == null ? null : Double.valueOf(a * 3600 / (14.3 * 745)); }
     private void turn() throws InterruptedException {
         boolean r; synchronized (this) { old(); r = ready; }
         try { if (r) { silentSince = -1; ask(); } else if (!rest()) setUp(); }
@@ -121,11 +124,15 @@ final class Engine {
     private String boostBy, torqueBy; private double boostTimes, most63;
     private Integer word(String did) throws IOException, InterruptedException { for (String l : own("22" + did).split("\r")) if (l.matches("62" + did + "[0-9A-F]{4}.*")) return Integer.parseInt(l.substring(6, 10), 16); return null; }
     private void more(boolean engine) throws IOException, InterruptedException {
-        boolean b, t; synchronized (this) { boostBy = torqueBy = null; most63 = 0; b = can.contains(0x0B); t = can.contains(0x62); }
+        boolean b, t; synchronized (this) { boostBy = torqueBy = fuelBy = null; told = null; most63 = 0; b = can.contains(0x0B); t = can.contains(0x62); }
         if (engine && b) { int[] k = Elm.bytes(own("010B"), 0x0B, 1); String[] did = { "202A", "103C" }; double[] times = { .08, 1 };
             if (k != null) for (int i = 0; i < 2; i++) { Integer v = word(did[i]); note("boost " + did[i] + ": " + (v == null ? "-" : v) + ", standard " + k[0] + " kPa"); if (v != null && Math.abs(v * times[i] / 10 - k[0]) < 12) { synchronized (this) { boostBy = did[i]; boostTimes = times[i]; } break; } } }
         if (t) { int[] m = Elm.bytes(own("0163"), 0x63, 2); if (m != null) { most63 = m[0] * 256 + m[1]; note("torque: standard, of " + (int) most63 + " Nm"); } }
         if (most63 <= 0) { synchronized (this) { can.remove(0x62); } if (engine) for (String did : new String[] { "1047", "437C", "2002", "1010" }) { Integer v = word(did); note("torque " + did + ": " + (v == null ? "-" : v)); if (v != null && Math.abs((short) (int) v) < 12000) { synchronized (this) { torqueBy = did; can.add(0x62); } break; } } }
+        if (!engine) return;
+        for (String did : new String[] { "111A", "113F", "204C", "10A0" }) { Integer v = word(did); note("fuel " + did + ": " + (v == null ? "-" : v)); if (v != null && v <= 15000 && fuelBy == null) synchronized (this) { fuelBy = did; } }
+        // only for the log, to find out how much of the torque the engine's own friction takes: its drag, and what it injects
+        for (String did : new String[] { "209C", "1139" }) { Integer v = word(did); note("engine " + did + ": " + (v == null ? "-" : v)); }
     }
     /** the two that have their own way; false: ask as for any other */
     private boolean special(Reading r) throws IOException, InterruptedException {
@@ -143,14 +150,19 @@ final class Engine {
     private void ask() throws IOException, InterruptedException {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         // While a recording runs, three of four questions are for what makes the power, whoever else knows it
-        Reading r; boolean tapes; synchronized (this) {
+        Reading r; boolean tapes; String f; synchronized (this) { f = mmi && tape == null && asks(FUEL) && now() - toldAt > 600 ? fuelBy : null; }
+        if (f != null) {
+            toldAt = now(); Integer v = word(f); if (v != null && v <= 15000) synchronized (this) { told = v / 100.0; heardFuel = now(); quiet = 0; fuels = "fuel " + f + ": " + text(told) + " l/h, worked out " + text(guess()) + "\n"; }
+            Thread.sleep(30); return;
+        }
+        synchronized (this) {
             tapes = tape != null; if (tapes) {
                 Reading[] first = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && POWER.contains(x) && !(x == Reading.FILL && can.contains(Reading.AIR.pid))).toArray(Reading[]::new), rest = Arrays.stream(Reading.values()).filter(x -> !POWER.contains(x) && (x.pid < 0 || can.contains(x.pid))).toArray(Reading[]::new);
                 round++; r = first.length > 0 && round % 4 != 0 ? first[(round - round / 4) % first.length] : rest[round / (first.length > 0 ? 4 : 1) % rest.length];
             } else {
-            Reading[] fast = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && (x == Reading.TIMING || mmi && (x == Reading.BOOST && (asks(0x0B) || asks(0x87)) || x == Reading.TORQUE && (asks(0x62) || asks(FUEL) && diesel())))).toArray(Reading[]::new);
+            Reading[] fast = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && (x == Reading.TIMING || mmi && (x == Reading.BOOST && (asks(0x0B) || asks(0x87)) || x == Reading.TORQUE && (asks(0x62) || asks(FUEL) && diesel() && fuelBy == null)))).toArray(Reading[]::new);
             boolean thirsty = mmi && asks(FUEL);
-            Reading[] all = Arrays.stream(Reading.values()).filter(x -> (!x.recorded() || thirsty && (x == Reading.SPEED || x == Reading.AIR && !diesel())) && !Arrays.asList(fast).contains(x) && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM || x == Reading.TORQUE))).toArray(Reading[]::new);
+            Reading[] all = Arrays.stream(Reading.values()).filter(x -> (!x.recorded() || thirsty && (x == Reading.SPEED || x == Reading.AIR && !diesel() && fuelBy == null)) && !Arrays.asList(fast).contains(x) && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM || x == Reading.TORQUE))).toArray(Reading[]::new);
             round++; r = fast.length > 0 && round % 2 == 0 ? fast[round / 2 % fast.length] : all[round / (fast.length > 0 ? 2 : 1) % all.length]; } }
         if (r == Reading.OIL && dash) { if (now() - asked > (tapes ? SELDOM : 3000L)) instruments(); return; }
         if (special(r)) { Thread.sleep(30); return; }
@@ -167,12 +179,12 @@ final class Engine {
     }
     private void set(Reading r, double v) { values.put(r, v); heard.put(r, now()); Double m = most.get(r); most.put(r, m == null ? v : Math.max(m, v)); if (tape != null && now() - tapeStart <= Recording.MOST) tape.add(now() - tapeStart, r, values); }
     /** nothing old stays on the screen */
-    private void old() { long t = now(); heard.entrySet().removeIf(e -> { if (t - e.getValue() <= (tape != null && dash && e.getKey() == Reading.OIL ? SELDOM + 6000L : 6000L)) return false; values.remove(e.getKey()); raw.remove(e.getKey()); if (e.getKey() == Reading.TORQUE) kw = null; return true; }); }
+    private void old() { long t = now(); if (t - heardFuel > 6000L) told = null; heard.entrySet().removeIf(e -> { if (t - e.getValue() <= (tape != null && dash && e.getKey() == Reading.OIL ? SELDOM + 6000L : 6000L)) return false; values.remove(e.getKey()); raw.remove(e.getKey()); if (e.getKey() == Reading.TORQUE) kw = null; return true; }); }
     private String list() { StringBuilder s = new StringBuilder(); for (int i : can) s.append(s.length() > 0 ? " " : "").append(Elm.hex(i)); return s.toString(); }
     synchronized String report() {
         StringBuilder s = new StringBuilder("MMI OBD\ncan: ").append(list()).append('\n');
         for (Reading r : Reading.values()) s.append(r).append(": ").append(text(values.get(r))).append(", max ").append(text(most.get(r))).append('\n');
-        return s.append('\n').append(String.join("\n", log)).append('\n').toString();
+        return s.append(fuels).append('\n').append(String.join("\n", log)).append('\n').toString();
     }
     private static String text(Double v) { return v == null ? "-" : String.format(Locale.ROOT, "%.2f", v); }
 }

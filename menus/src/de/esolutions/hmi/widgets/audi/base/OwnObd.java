@@ -64,7 +64,7 @@ public final class OwnObd {
         int[] b = bytes(ask("0162", 3000), 0x62, 1); if (b != null) OwnGauges.told(what, (b[0] - 125) * most / 100f); return b != null;
     }
     private int most;
-    /** the app, from v1.11 on, hands over what belongs together and was asked of the car in one go: ATMMIT the torque and its power (T Nm, P kW, in tenths), ATMMIF the fuel (F l/h in hundredths) and the speed (S km/h in tenths). A real adapter is never asked that, an older app says ? */
+    /** the app, from v1.11 on, hands over what belongs together and was asked of the car in one go: ATMMIT the torque and its power (T Nm, P kW, in tenths), ATMMIF the fuel (F l/h in hundredths) and the speed (S km/h in tenths), E1 if the engine itself told the fuel. A real adapter is never asked that, an older app says ? */
     private boolean app;
     private static float part(String a, char c, float by) {
         if (a.startsWith("MMI")) for (StringTokenizer t = new StringTokenizer(a.substring(3), ","); t.hasMoreTokens();) { String s = t.nextToken(); if (s.length() > 1 && s.charAt(0) == c) try { return Integer.parseInt(s.substring(1)) / by; } catch (NumberFormatException e) { } } return Float.NaN;
@@ -77,7 +77,7 @@ public final class OwnObd {
             if (can[PID[TIMING]]) { asked = true; told = one(TIMING); }
             int w = OF_CAR[turn % 2]; if (OwnGauges.wanted(w) && (w == OwnGauges.BOOST ? can[0x0B] || can[0x87] : can[0x62] && can[0x63])) { asked = true; told |= ofCar(w); }
             if (air && turn % 8 == 7) { asked = true; int[] b = bytes(ask("0177", 3000), 0x77, 3); if (b != null) { told = true; OwnGauges.told(OwnGauges.CHARGE_AIR, b[(b[0] & 2) != 0 ? 2 : 1] - 40f); } }
-            if (app && turn % 4 == 1 && OwnGauges.thirsty()) { String a = ask("ATMMIF", 3000); OwnGauges.fuel(part(a, 'F', 100f), part(a, 'S', 10f)); }
+            if (app && turn % 4 == 1 && OwnGauges.thirsty()) { String a = ask("ATMMIF", 3000); OwnGauges.fuel(part(a, 'F', 100f), part(a, 'S', 10f), part(a, 'E', 1f) == 1f); }
             if (slow == 3) { String v = ask("ATRV", 2000); float x = Float.NaN; try { x = Float.parseFloat(v.endsWith("V") ? v.substring(0, v.length() - 1) : v); } catch (NumberFormatException e) { } OwnGauges.told(OwnGauges.VOLTS, x); }
             else if (can[PID[slow]]) { asked = true; told |= one(slow); }
             if (told) quiet = 0; else if (asked && ++quiet >= 6) { say("the car is silent"); return; }
